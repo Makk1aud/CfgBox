@@ -164,7 +164,7 @@ public sealed class Catalog
             Obs => ObsRoot,
             Code => Path.Combine(roaming, "Code", "User"),
             Minecraft => Path.Combine(roaming, ".minecraft"),
-            Cs when key == "autoexec.cfg" => GameDirectory(),
+            Cs when key == "autoexec.cfg" => FindCsPath(steam, @"csgo\cfg", Directory.Exists),
             Cs => steam,
             _ => null
         };
@@ -264,11 +264,14 @@ public sealed class Catalog
         return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFilesX86), "Steam");
     }
 
-    private string? GameDirectory()
+    internal static string? FindCsExecutable() =>
+        FindCsPath(FindSteam(), @"bin\win64\cs2.exe", File.Exists);
+
+    private static string? FindCsPath(string steam, string child, Func<string, bool> exists)
     {
-        const string relative = @"steamapps\common\Counter-Strike Global Offensive\game\csgo\cfg";
+        var relative = Path.Combine(@"steamapps\common\Counter-Strike Global Offensive\game", child);
         var direct = Path.Combine(steam, relative);
-        if (PlainPath(direct) && Directory.Exists(direct)) return direct;
+        if (PlainPath(direct) && exists(direct)) return direct;
         var vdf = Path.Combine(steam, "steamapps", "libraryfolders.vdf");
         if (!PlainPath(vdf)) return null;
         try
@@ -279,8 +282,8 @@ public sealed class Catalog
                 if (fields.Length < 5 || fields[1] != "path") continue;
                 var library = fields[3].Replace(@"\\", @"\");
                 if (!Path.IsPathFullyQualified(library)) continue;
-                var cfg = Path.GetFullPath(Path.Combine(library, relative));
-                if (PlainPath(cfg) && Directory.Exists(cfg)) return cfg;
+                var candidate = Path.GetFullPath(Path.Combine(library, relative));
+                if (PlainPath(candidate) && exists(candidate)) return candidate;
             }
         }
         catch (Exception ex) when (Unavailable(ex)) { }

@@ -3,6 +3,7 @@ using System.IO;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
+using System.Windows.Media.Imaging;
 
 namespace CfgBox;
 
@@ -15,6 +16,8 @@ public partial class MainWindow : Window
     readonly List<Action> refreshGroups = [];
     readonly ImportStatus imported = new();
     readonly HashSet<string> expandedGroups = [];
+    readonly HashSet<string> expandedBackups = new(StringComparer.OrdinalIgnoreCase);
+    readonly Dictionary<string, BitmapSource> installedIcons = [];
     readonly Dictionary<string, TextBlock> activityLabels = [];
     readonly System.Windows.Threading.DispatcherTimer activityTimer = new() { Interval = TimeSpan.FromSeconds(3) };
     List<Config> visibleFiles = [];
@@ -77,6 +80,8 @@ public partial class MainWindow : Window
     {
         var local = await Task.Run(() => new Catalog());
         var files = await Task.Run(local.Scan);
+        installedIcons.Clear();
+        await LoadIcons(files);
         ShowFiles(local, files, null);
     });
 
@@ -90,6 +95,7 @@ public partial class MainWindow : Window
     {
         var local = await Task.Run(() => new Catalog());
         var files = await Task.Run(() => Archive.Read(path, local));
+        await LoadIcons(files);
         imported.Clear();
         ShowFiles(local, files, path);
     });
@@ -269,9 +275,26 @@ public partial class MainWindow : Window
         });
     }
 
-    Border AppIcon(string name)
+    async Task LoadIcons(IEnumerable<Config> files)
     {
-        // Simple line symbols keep the category readable without external logos.
+        var missing = files.Select(f => f.App).Distinct()
+            .Where(name => name is "Counter-Strike 2" or "OBS Studio" or "Visual Studio Code" or "Minecraft")
+            .Where(name => !installedIcons.ContainsKey(name)).ToArray();
+        if (missing.Length == 0) return;
+        var icons = await Task.Run(() => missing.ToDictionary(name => name, InstalledIcons.Load));
+        foreach (var (name, icon) in icons)
+            if (icon != null) installedIcons[name] = icon;
+    }
+
+    Border AppIcon(string name, double size = 36)
+    {
+        if (installedIcons.TryGetValue(name, out var bitmap))
+        {
+            var image = new Image { Source = bitmap, Stretch = Stretch.Uniform };
+            RenderOptions.SetBitmapScalingMode(image, BitmapScalingMode.HighQuality);
+            return new Border { Width = size, Height = size, Margin = new(8,0,10,0), Child = image };
+        }
+        // An imported archive may refer to software that isn't installed yet.
         var shape = name switch
         {
             "Counter-Strike 2" => "M12 3 A9 9 0 1 1 11.99 3 M12 0 V7 M12 17 V24 M0 12 H7 M17 12 H24 M11 12 H13",
@@ -290,12 +313,12 @@ public partial class MainWindow : Window
         };
         return new Border
         {
-            Width = 36, Height = 36, CornerRadius = new(9),
+            Width = size, Height = size, CornerRadius = new(size / 4),
             Background = new SolidColorBrush(tint) { Opacity = .13 },
             Margin = new(8,0,10,0),
             Child = new System.Windows.Shapes.Path
             {
-                Data = Geometry.Parse(shape), Width = 22, Height = 22,
+                Data = Geometry.Parse(shape), Width = size * .62, Height = size * .62,
                 Stroke = new SolidColorBrush(tint), StrokeThickness = 1.7, Stretch = Stretch.Uniform,
                 StrokeLineJoin = PenLineJoin.Round, StrokeStartLineCap = PenLineCap.Round,
                 StrokeEndLineCap = PenLineCap.Round, VerticalAlignment = VerticalAlignment.Center,
@@ -522,6 +545,7 @@ public partial class MainWindow : Window
     async Task RefreshHistory()
     {
         var backups = await Task.Run(() => BackupHistory.List(BackupDir, new Catalog()));
+        await LoadIcons(backups.SelectMany(b => b.Files));
         ShowHistory(backups);
     }
 
@@ -547,50 +571,132 @@ public partial class MainWindow : Window
         Hint.ToolTip = BackupDir;
         Count.Text = $"{backups.Count} {Plural(backups.Count, "копия", "копии", "копий")}   ·   {Size(backups.Sum(b => b.Size))}";
         if (backups.Count == 0) Empty("Здесь появятся исходные файлы после первой замены или удаления настроек.");
-        foreach (var backup in backups)
+        expandedBackups.IntersectWith(backups.Select(b => b.Path));
+        foreach (var backup in backups) Cards.Children.Add(BackupCard(backup));
+    }
+
+    Border BackupCard(BackupInfo backup)
+    {
+        var groups = backup.Files.GroupBy(f => f.App).ToList();
+        var stamp = backup.ModifiedUtc.ToLocalTime().ToString("dd.MM.yyyy   HH:mm:ss");
+        var names = string.Join(", ", groups.Select(group => group.Key));
+        var heading = backup.Error == null ? names : "Не удалось прочитать состав копии";
+        var panel = new StackPanel();
+        var delete = DeleteCommand("Удалить резервную копию");
+        delete.Click += (_, _) => DeleteBackup(backup);
+        var card = new Border
         {
-            var panel = new StackPanel();
-            var header = new DockPanel();
-            var stamp = Text($"{backup.ModifiedUtc.ToLocalTime():dd.MM.yyyy   HH:mm:ss}", "Ink", 14);
-            stamp.FontWeight = FontWeights.SemiBold;
-            var open = Text("Открыть  ›", "Primary", 13);
-            open.Margin = new(18,0,0,0);
-            Dock(header, open, System.Windows.Controls.Dock.Right);
-            var info = backup.Error == null ? $"{backup.Files.Count} {Plural(backup.Files.Count, "файл", "файла", "файлов")}   ·   " : "";
-            Dock(header, Text(info + Size(backup.Size)), System.Windows.Controls.Dock.Right);
-            header.Children.Add(stamp);
-            panel.Children.Add(header);
-            foreach (var group in backup.Files.GroupBy(f => f.App))
-            {
-                var app = Text(group.Key, "Ink", 15);
-                app.FontWeight = FontWeights.SemiBold;
-                app.Margin = new(0,10,0,2);
-                panel.Children.Add(app);
-                var items = Text(string.Join("\n", group.Select(f => f.Label)), "Muted", 13);
-                items.TextWrapping = TextWrapping.Wrap;
-                items.LineHeight = 21;
-                panel.Children.Add(items);
-            }
-            if (backup.Error != null)
-            {
-                var error = Text("Не удалось прочитать состав копии", "Danger", 15);
-                error.Margin = new(0,10,0,2);
-                panel.Children.Add(error);
-                var filename = Text(Path.GetFileName(backup.Path));
-                filename.ToolTip = backup.Error;
-                panel.Children.Add(filename);
-            }
-            var delete = DeleteCommand("Удалить резервную копию");
-            delete.Click += (_, _) => DeleteBackup(backup);
-            var item = new Button
-            {
-                Content = panel, HorizontalContentAlignment = HorizontalAlignment.Stretch,
-                Style = (Style)FindResource("CardButton"), FontWeight = FontWeights.Normal,
-                Margin = new(0,0,0,10), Padding = new(16), ToolTip = backup.Path,
-                ContextMenu = new ContextMenu { Style = (Style)FindResource("FileMenu"), Items = { delete } }
-            };
-            item.Click += (_, _) => OpenArchive(backup.Path);
-            Cards.Children.Add(item);
+            Background = Paint("Panel"), BorderBrush = Paint("Hairline"), BorderThickness = new(1),
+            CornerRadius = new(10), Margin = new(0,0,0,10), Child = panel,
+            ContextMenu = new ContextMenu { Style = (Style)FindResource("FileMenu"), Items = { delete } }
+        };
+
+        var header = new DockPanel { Margin = new(6,5,10,5), MinHeight = 58 };
+        panel.Children.Add(header);
+        var arrow = new System.Windows.Shapes.Path
+        {
+            Data = Geometry.Parse("M1 1 L7 7 13 1"), Stroke = Paint("Muted"), StrokeThickness = 1.7,
+            StrokeLineJoin = PenLineJoin.Round, RenderTransformOrigin = new Point(.5,.5)
+        };
+        var toggle = new Button
+        {
+            Style = (Style)FindResource("LinkButton"), Content = arrow, Width = 36, Height = 36,
+            Padding = new(0), Margin = new(6,0,0,0), VerticalAlignment = VerticalAlignment.Center
+        };
+        Dock(header, toggle, System.Windows.Controls.Dock.Right);
+        var restore = new Button
+        {
+            Style = (Style)FindResource("LinkButton"), Content = "Восстановить", VerticalAlignment = VerticalAlignment.Center,
+            ToolTip = "Открыть архив и выбрать файлы для восстановления", IsEnabled = backup.Error == null
+        };
+        restore.Click += (_, _) => OpenArchive(backup.Path);
+        Dock(header, restore, System.Windows.Controls.Dock.Right);
+
+        var caption = new DockPanel();
+        foreach (var group in groups.Take(3))
+        {
+            var icon = AppIcon(group.Key, groups.Count == 1 ? 32 : 24);
+            icon.Margin = new(0,0,6,0);
+            icon.ToolTip = group.Key;
+            Dock(caption, icon, System.Windows.Controls.Dock.Left);
         }
+        var summary = new StackPanel { VerticalAlignment = VerticalAlignment.Center, Margin = new(5,0,0,0) };
+        var app = Text(heading, backup.Error == null ? "Ink" : "Danger", 15);
+        app.FontWeight = FontWeights.SemiBold;
+        app.ToolTip = heading;
+        summary.Children.Add(app);
+        var amount = backup.Files.Count;
+        var count = backup.Error == null ? $"{amount} {Plural(amount, "файл", "файла", "файлов")}   ·   " : "";
+        var metadata = Text($"{stamp}   ·   {count}{Size(backup.Size)}", "Muted", 12);
+        metadata.Margin = new(0,3,0,0);
+        metadata.TextWrapping = TextWrapping.Wrap;
+        metadata.ToolTip = backup.Path;
+        summary.Children.Add(metadata);
+        caption.Children.Add(summary);
+        var summaryButton = new Button
+        {
+            Style = (Style)FindResource("LinkButton"), Content = caption,
+            HorizontalContentAlignment = HorizontalAlignment.Stretch, Margin = new(0,0,8,0)
+        };
+        header.Children.Add(summaryButton);
+        System.Windows.Automation.AutomationProperties.SetName(summaryButton, $"{heading}, {stamp}");
+
+        var details = new StackPanel();
+        panel.Children.Add(details);
+        void SetExpanded(bool expanded)
+        {
+            if (expanded && details.Children.Count == 0)
+            {
+                if (backup.Error != null)
+                {
+                    var failure = Text(Path.GetFileName(backup.Path) + "\n" + backup.Error, "Muted", 13);
+                    failure.TextWrapping = TextWrapping.Wrap;
+                    failure.Margin = new(18,6,18,16);
+                    details.Children.Add(failure);
+                }
+                foreach (var group in groups)
+                {
+                    var block = new StackPanel();
+                    if (groups.Count > 1)
+                    {
+                        var name = Text(group.Key, "Ink", 14);
+                        name.FontWeight = FontWeights.SemiBold;
+                        name.Margin = new(0,0,0,5);
+                        block.Children.Add(name);
+                    }
+                    foreach (var file in group)
+                    {
+                        var row = new DockPanel { Margin = new(0,4,0,4) };
+                        var size = Text(Size(file.Size), "Muted", 12);
+                        size.Margin = new(14,0,0,0);
+                        Dock(row, size, System.Windows.Controls.Dock.Right);
+                        var label = Text(file.Label, "Muted", 13);
+                        label.TextWrapping = TextWrapping.Wrap;
+                        label.ToolTip = file.Key;
+                        row.Children.Add(label);
+                        block.Children.Add(row);
+                    }
+                    details.Children.Add(new Border
+                    {
+                        BorderThickness = new(0,1,0,0), BorderBrush = Paint("Hairline"),
+                        Padding = new(18,10,18,12), Child = block
+                    });
+                }
+            }
+            details.Visibility = expanded ? Visibility.Visible : Visibility.Collapsed;
+            arrow.RenderTransform = new RotateTransform(expanded ? 180 : 0);
+            card.BorderBrush = Paint(expanded ? "StrongRing" : "Hairline");
+            toggle.ToolTip = expanded ? "Свернуть" : "Показать содержимое";
+            System.Windows.Automation.AutomationProperties.SetName(toggle, $"{toggle.ToolTip} — {stamp}");
+        }
+        void Toggle(object sender, RoutedEventArgs e)
+        {
+            if (!expandedBackups.Add(backup.Path)) expandedBackups.Remove(backup.Path);
+            SetExpanded(expandedBackups.Contains(backup.Path));
+        }
+        toggle.Click += Toggle;
+        summaryButton.Click += Toggle;
+        SetExpanded(expandedBackups.Contains(backup.Path));
+        return card;
     }
 }
