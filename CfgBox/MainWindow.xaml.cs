@@ -14,6 +14,7 @@ public partial class MainWindow : Window
     readonly List<(CheckBox Box, Config File)> rows = [];
     readonly List<Action> refreshGroups = [];
     readonly ImportStatus imported = new();
+    readonly HashSet<string> expandedGroups = [];
     readonly Dictionary<string, TextBlock> activityLabels = [];
     readonly System.Windows.Threading.DispatcherTimer activityTimer = new() { Interval = TimeSpan.FromSeconds(3) };
     List<Config> visibleFiles = [];
@@ -25,6 +26,7 @@ public partial class MainWindow : Window
     public MainWindow()
     {
         InitializeComponent();
+        SourceInitialized += (_, _) => Prompt.DarkTitleBar(this);
         activityTimer.Tick += async (_, _) => await RefreshActivity();
         Loaded += (_, _) => activityTimer.Start();
         Closed += (_, _) => activityTimer.Stop();
@@ -36,7 +38,7 @@ public partial class MainWindow : Window
     {
         label.Visibility = status.Length == 0 ? Visibility.Collapsed : Visibility.Visible;
         label.Text = "●  " + status;
-        label.Foreground = Paint(status == "Запущено" ? "Primary" : "Ink");
+        label.Foreground = Paint(status == "Запущено" ? "Primary" : "Warning");
     }
 
     async Task RefreshActivity()
@@ -63,7 +65,7 @@ public partial class MainWindow : Window
         Shell.IsEnabled = false;
         Loading.Visibility = Visibility.Visible;
         try { await operation(); }
-        catch (Exception ex) { MessageBox.Show(this, ex.Message, "CfgBox", MessageBoxButton.OK, MessageBoxImage.Warning); }
+        catch (Exception ex) { Prompt.Show(this, "Не удалось выполнить операцию", ex.Message); }
         finally
         {
             Shell.IsEnabled = true;
@@ -105,6 +107,9 @@ public partial class MainWindow : Window
     }
 
     Brush Paint(string token) => (Brush)FindResource(token);
+    static string Plural(int n, string one, string few, string many) => (n % 100) is 11 or 12 or 13 or 14
+        ? many : (n % 10) switch { 1 => one, 2 or 3 or 4 => few, _ => many };
+
     static string Size(long bytes) => bytes switch
     {
         >= 1048576 => $"{bytes / 1048576d:0.#} МБ",
@@ -116,15 +121,23 @@ public partial class MainWindow : Window
     {
         foreach (var tab in new[] { ExportTab, ImportTab, HistoryTab })
         {
-            tab.BorderBrush = Paint("Sky");
-            tab.BorderThickness = new Thickness(0,0,0,tab == active ? 2 : 0);
-            tab.Foreground = Paint(tab == active ? "OnDark" : "BodyMuted");
-            tab.FontWeight = tab == active ? FontWeights.SemiBold : FontWeights.Normal;
+            if (tab == active)
+            {
+                tab.Background = Paint("Selected");
+                tab.Foreground = Paint("Primary");
+            }
+            else
+            {
+                tab.ClearValue(BackgroundProperty);
+                tab.ClearValue(ForegroundProperty);
+            }
         }
         history = active == HistoryTab;
         Heading.Text = title;
         Hint.Text = hint;
-        Secondary.Content = active == ImportTab ? "Другой архив" : "Обновить";
+        SecondaryLabel.Text = active == ImportTab ? "Другой архив" : "Обновить";
+        SecondaryIcon.Data = (Geometry)FindResource(active == ImportTab ? "Folder" : "Refresh");
+        Hint.FontFamily = active == ImportTab ? new FontFamily("Consolas") : FontFamily;
         Footer.Visibility = SelectAll.Visibility = history ? Visibility.Collapsed : Visibility.Visible;
         rows.Clear();
         activityLabels.Clear();
@@ -136,21 +149,29 @@ public partial class MainWindow : Window
 
     void ShowFiles(Catalog local, List<Config> files, string? zip, string? expandedApp = null)
     {
+        var sameView = catalog == local && source == zip && !history;
+        if (!sameView) expandedGroups.Clear();
+        if (expandedApp != null) expandedGroups.Add(expandedApp);
         catalog = local;
         source = zip;
         bool incoming = zip != null;
         ResetView(incoming ? ImportTab : ExportTab, incoming ? "Импорт настроек" : "Экспорт настроек",
-            incoming ? "Выберите файлы из архива " + Path.GetFileName(zip)
-                     : "Выберите приложения или раскройте список, чтобы отметить отдельные файлы.");
+            incoming ? Path.GetFileName(zip)! : "Локальные настройки");
         visibleFiles = files;
         Hint.ToolTip = zip;
-        ActionButton.Content = incoming ? "Импортировать" : "Создать архив";
-        Note.Text = incoming ? "Перед заменой сохраним копию текущих файлов." : "ZIP без шифрования. Храните архив в надёжном месте.";
+        ActionLabel.Text = incoming ? "Импортировать" : "Создать архив";
+        ActionIcon.Data = (Geometry)FindResource(incoming ? "Download" : "Upload");
+        Note.Text = incoming ? "Перед заменой сохраним копию текущих файлов." : "Архив ZIP без шифрования.";
         var groups = files.GroupBy(f => f.App).OrderBy(g => g.Key).ToList();
-        Count.Text = $"Приложений   {groups.Count}     ·     Файлов   {files.Count}";
+        Count.Text = $"{groups.Count} {Plural(groups.Count, "приложение", "приложения", "приложений")}   ·   {files.Count} {Plural(files.Count, "файл", "файла", "файлов")}";
         if (files.Count == 0) Empty(incoming ? "В архиве нет настроек." :
             "Конфиги пока не найдены\n\nПоддерживаются Counter-Strike 2, OBS Studio, Visual Studio Code и Minecraft Java. Запустите нужную программу, сохраните настройки и нажмите «Обновить».");
-        foreach (var group in groups) AddGroup(group.Key, group.ToList(), incoming, incoming || group.Key == expandedApp);
+        if (incoming && !sameView && groups.Count > 0)
+        {
+            var first = groups.FirstOrDefault(g => g.Any(f => !string.IsNullOrEmpty(f.Path))) ?? groups[0];
+            expandedGroups.Add(first.Key);
+        }
+        foreach (var group in groups) AddGroup(group.Key, group.ToList(), incoming, expandedGroups.Contains(group.Key));
         UpdateSelection();
     }
 
@@ -206,8 +227,7 @@ public partial class MainWindow : Window
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or System.ComponentModel.Win32Exception)
         {
-            MessageBox.Show(this, "Не удалось открыть Проводник.\n" + ex.Message,
-                "CfgBox", MessageBoxButton.OK, MessageBoxImage.Warning);
+            Prompt.Show(this, "Не удалось открыть Проводник", ex.Message);
         }
     }
 
@@ -221,56 +241,17 @@ public partial class MainWindow : Window
         }
         catch (Exception ex)
         {
-            MessageBox.Show(this, ex.Message, "Удаление настроек", MessageBoxButton.OK, MessageBoxImage.Warning);
+            Prompt.Show(this, "Не удалось подготовить удаление", ex.Message);
             return;
         }
-        var dialog = new Window
-        {
-            Owner = this, Title = "Удаление настроек", Width = 600, SizeToContent = SizeToContent.Height,
-            ResizeMode = ResizeMode.NoResize, WindowStartupLocation = WindowStartupLocation.CenterOwner,
-            Background = Paint("Canvas"), Foreground = Paint("Ink"), FontFamily = FontFamily, FontSize = 14, ShowInTaskbar = false
-        };
-        var panel = new StackPanel { Margin = new(24) };
-        dialog.Content = panel;
-        var title = Text(single ? $"Удалить конфиг {name}?" : $"Удалить все настройки {name}?", "Ink", 21);
-        title.FontWeight = FontWeights.SemiBold;
-        panel.Children.Add(title);
-        var running = catalog.RunningWarning(files);
-        if (running.Length > 0)
-        {
-            var notice = Text(running, "Ink", 14);
-            notice.TextWrapping = TextWrapping.Wrap;
-            notice.Margin = new(0,12,0,0);
-            panel.Children.Add(notice);
-        }
-        var warning = Text(preview.Count > files.Count
+        var message = preview.Count > files.Count
             ? $"CfgBox сохранит в ZIP и удалит перечисленные файлы ({preview.Count}), включая копии .bak, из которых OBS может вернуть прежние настройки."
             : single
             ? "CfgBox сохранит копию в разделе «Резервные копии» и удалит только указанный файл."
-            : $"Будут удалены все перечисленные файлы ({files.Count}), даже если они не отмечены. Перед удалением CfgBox сохранит их в разделе «Резервные копии».", "Ink", 14);
-        warning.TextWrapping = TextWrapping.Wrap;
-        warning.Margin = new(0,12,0,16);
-        panel.Children.Add(warning);
-        var list = new StackPanel();
-        foreach (var file in preview)
-        {
-            var path = Text(file.Path, "Ink");
-            path.TextWrapping = TextWrapping.Wrap;
-            path.Margin = new(12,7,12,7);
-            list.Children.Add(path);
-        }
-        panel.Children.Add(new ScrollViewer { Content = list, MaxHeight = 230, Background = Paint("Parchment"),
-            VerticalScrollBarVisibility = ScrollBarVisibility.Auto });
-        var actions = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right, Margin = new(0,20,0,0) };
-        var style = (Style)FindResource(typeof(Button));
-        var cancel = new Button { Style = (Style)FindResource("OutlineButton"), Content = "Отмена", IsCancel = true, IsDefault = true };
-        cancel.Click += (_, _) => dialog.DialogResult = false;
-        var confirm = new Button { Style = style, Content = single ? "Удалить конфиг" : "Удалить все настройки", Margin = new(12,0,0,0) };
-        confirm.Click += (_, _) => dialog.DialogResult = true;
-        actions.Children.Add(cancel);
-        actions.Children.Add(confirm);
-        panel.Children.Add(actions);
-        if (dialog.ShowDialog() != true) return;
+            : $"Будут удалены все перечисленные файлы ({files.Count}), даже если они не отмечены. Перед удалением CfgBox сохранит их в разделе «Резервные копии».";
+        if (!Prompt.Show(this, single ? $"Удалить конфиг {name}?" : $"Удалить все настройки {name}?",
+            message, single ? "Удалить конфиг" : "Удалить все настройки", destructive: true,
+            warning: catalog.RunningWarning(files), paths: preview.Select(f => f.Path))) return;
 
         await Run(async () =>
         {
@@ -284,7 +265,7 @@ public partial class MainWindow : Window
             foreach (var row in rows) row.Box.IsChecked = keep.Contains(row.File.Path);
             UpdateSelection();
             var result = preview.Count == 1 ? "Конфиг удалён." : $"Удалено файлов — {preview.Count}.";
-            MessageBox.Show(this, $"{result} Копия доступна в разделе «Резервные копии».\n\n{backup}", "CfgBox");
+            Prompt.Show(this, result, "Копия доступна в разделе «Резервные копии».", paths: [backup]);
         });
     }
 
@@ -299,14 +280,23 @@ public partial class MainWindow : Window
             "Minecraft" => "M12 1 L22 6.5 22 17.5 12 23 2 17.5 2 6.5 Z M2 6.5 L12 12 22 6.5 M12 12 V23 M7 4 L17 9.25 M17 4 L7 9.25",
             _ => "M2 3 H22 V21 H2 Z M6 9 H18 M6 15 H12"
         };
+        var tint = name switch
+        {
+            "Counter-Strike 2" => Color.FromRgb(249,171,73),
+            "Visual Studio Code" => Color.FromRgb(88,171,255),
+            "OBS Studio" => Color.FromRgb(173,147,250),
+            "Minecraft" => Color.FromRgb(98,207,136),
+            _ => Colors.Silver
+        };
         return new Border
         {
-            Width = 44, Height = 44, CornerRadius = new(8), Background = Paint("Parchment"),
-            Margin = new(8,0,16,0),
+            Width = 36, Height = 36, CornerRadius = new(9),
+            Background = new SolidColorBrush(tint) { Opacity = .13 },
+            Margin = new(8,0,10,0),
             Child = new System.Windows.Shapes.Path
             {
-                Data = Geometry.Parse(shape), Width = 24, Height = 24,
-                Stroke = Paint("Ink"), StrokeThickness = 1.7, Stretch = Stretch.Uniform,
+                Data = Geometry.Parse(shape), Width = 22, Height = 22,
+                Stroke = new SolidColorBrush(tint), StrokeThickness = 1.7, Stretch = Stretch.Uniform,
                 StrokeLineJoin = PenLineJoin.Round, StrokeStartLineCap = PenLineCap.Round,
                 StrokeEndLineCap = PenLineCap.Round, VerticalAlignment = VerticalAlignment.Center,
                 HorizontalAlignment = HorizontalAlignment.Center
@@ -317,32 +307,36 @@ public partial class MainWindow : Window
     void AddGroup(string name, List<Config> files, bool incoming, bool expanded)
     {
         var stack = new StackPanel();
-        Cards.Children.Add(new Border
+        var card = new Border
         {
-            Background = Paint("Canvas"), CornerRadius = new(18), Margin = new(0,0,0,12),
+            Background = Paint("Panel"), CornerRadius = new(10), Margin = new(0,0,0,10),
             BorderBrush = Paint("Hairline"), BorderThickness = new(1), Child = stack
-        });
-        var header = new DockPanel { Margin = new(12,12,16,12) };
+        };
+        Cards.Children.Add(card);
+        var header = new DockPanel { Margin = new(7,0,12,0), MinHeight = 62 };
         stack.Children.Add(header);
         var all = new CheckBox { VerticalAlignment = VerticalAlignment.Center, ToolTip = "Все файлы • " + name };
         Dock(header, all, System.Windows.Controls.Dock.Left);
-        Dock(header, AppIcon(name), System.Windows.Controls.Dock.Left);
+
         var details = new StackPanel { Visibility = expanded ? Visibility.Visible : Visibility.Collapsed };
         stack.Children.Add(details);
         var title = new DockPanel();
+        Dock(title, AppIcon(name), System.Windows.Controls.Dock.Left);
         var arrow = new System.Windows.Shapes.Path
         {
-            Data = Geometry.Parse("M1 1 L7 7 13 1"), Stroke = Paint("Primary"), StrokeThickness = 1.7,
+            Data = Geometry.Parse("M1 1 L7 7 13 1"), Stroke = Paint("Muted"), StrokeThickness = 1.7,
             StrokeLineJoin = PenLineJoin.Round, VerticalAlignment = VerticalAlignment.Center,
             RenderTransformOrigin = new Point(.5,.5), RenderTransform = new RotateTransform(expanded ? 180 : 0)
         };
-        arrow.Margin = new(18,0,0,0);
+        arrow.Margin = new(14,0,0,0);
         Dock(title, arrow, System.Windows.Controls.Dock.Right);
-        Dock(title, Text(Size(files.Sum(f => f.Size))), System.Windows.Controls.Dock.Right);
-        var caption = new StackPanel();
-        var heading = Text(name, "Ink", 17);
+        Dock(title, Text(Size(files.Sum(f => f.Size)), "Muted", 12), System.Windows.Controls.Dock.Right);
+        var count = Text("", "Muted", 12);
+        count.Margin = new(4,0,16,0);
+        Dock(title, count, System.Windows.Controls.Dock.Right);
+        var heading = Text(name, "Ink", 15);
         heading.FontWeight = FontWeights.SemiBold;
-        var badges = new WrapPanel();
+        var badges = new WrapPanel { VerticalAlignment = VerticalAlignment.Center };
         heading.Margin = new(0,0,12,0);
         badges.Children.Add(heading);
         var activity = Text("", "Primary", 12);
@@ -356,15 +350,16 @@ public partial class MainWindow : Window
             done.Margin = new(0,0,8,0);
             badges.Children.Add(done);
         }
-        caption.Children.Add(badges);
-        var count = Text("");
-        caption.Children.Add(count);
-        title.Children.Add(caption);
+        title.Children.Add(badges);
         var expand = new Button { Style = (Style)FindResource("LinkButton"), Content = title, HorizontalContentAlignment = HorizontalAlignment.Stretch,
-            Background = Brushes.Transparent, Padding = new(0,4,8,4), ToolTip = "Показать или скрыть файлы" };
+            Padding = new(0,10,4,10), ToolTip = "Показать или скрыть файлы" };
+        System.Windows.Automation.AutomationProperties.SetName(expand, $"Список файлов — {name}");
+        System.Windows.Automation.AutomationProperties.SetName(all, $"Все файлы — {name}");
         expand.Click += (_, _) =>
         {
             var show = details.Visibility != Visibility.Visible;
+            if (show) expandedGroups.Add(name);
+            else expandedGroups.Remove(name);
             details.Visibility = show ? Visibility.Visible : Visibility.Collapsed;
             arrow.RenderTransform = new RotateTransform(show ? 180 : 0);
         };
@@ -374,8 +369,9 @@ public partial class MainWindow : Window
         foreach (var file in files)
         {
             bool available = !string.IsNullOrEmpty(file.Path);
-            var line = new DockPanel { Margin = new(12,0,12,0), ToolTip = available ? file.Path : "Проверьте установку игры и аккаунт Steam" };
-            var box = new CheckBox { IsEnabled = available, VerticalAlignment = VerticalAlignment.Center, Margin = new(0,0,16,0) };
+            var line = new DockPanel { Margin = new(35,0,7,0), ToolTip = available ? file.Path : "Проверьте установку игры и аккаунт Steam" };
+            var box = new CheckBox { IsEnabled = available, VerticalAlignment = VerticalAlignment.Center, Margin = new(0,0,6,0) };
+            System.Windows.Automation.AutomationProperties.SetName(box, file.Label);
             Dock(line, box, System.Windows.Controls.Dock.Left);
             bool exists = available && File.Exists(file.Path);
             var location = new Button
@@ -403,18 +399,20 @@ public partial class MainWindow : Window
                 menu.Items.Add(delete);
             }
             Dock(line, location, System.Windows.Controls.Dock.Right);
-            Dock(line, Text(Size(file.Size)), System.Windows.Controls.Dock.Right);
+            Dock(line, Text(Size(file.Size), "Muted", 12), System.Windows.Controls.Dock.Right);
             if (incoming)
             {
-                var state = imported.Contains(file) ? Text("✓  Импортировано", "Primary") :
-                    Text(!available ? "Недоступно" : exists ? "Заменить" : "Новый файл", exists ? "Ink" : available ? "Primary" : "Muted");
+                var state = imported.Contains(file) ? Text("✓  Импортировано", "Primary", 12) :
+                    Text(!available ? "Недоступно" : exists ? "Заменить" : "Новый файл", available ? "Muted" : "Warning", 12);
                 state.Margin = new(10,0,20,0);
                 Dock(line, state, System.Windows.Controls.Dock.Right);
             }
-            var label = Text(file.Label, "Ink");
+            var label = Text(file.Label, "Ink", 13);
+            label.TextWrapping = TextWrapping.Wrap;
+            label.TextTrimming = TextTrimming.None;
             label.ToolTip = file.Label + "\n" + file.Path;
             var toggle = new Button { Style = (Style)FindResource("LinkButton"), Content = label, HorizontalContentAlignment = HorizontalAlignment.Stretch,
-                Padding = new(0,11,0,11), Background = Brushes.Transparent, IsEnabled = available };
+                Padding = new(0,11,0,11), IsEnabled = available };
             toggle.Click += (_, _) => { box.IsChecked = box.IsChecked != true; UpdateSelection(); };
             line.Children.Add(toggle);
             details.Children.Add(new Border
@@ -432,7 +430,7 @@ public partial class MainWindow : Window
         {
             var remove = new Button
             {
-                Content = "Удалить все настройки", Style = (Style)FindResource("LinkButton"),
+                Content = "Удалить все настройки", Foreground = Paint("Danger"), Style = (Style)FindResource("LinkButton"),
                 HorizontalAlignment = HorizontalAlignment.Right, Padding = new(12,7,12,7),
                 Margin = new(0,4,12,8), FontSize = 14, ToolTip = $"Удалить все найденные настройки {name}"
             };
@@ -449,8 +447,10 @@ public partial class MainWindow : Window
         {
             int n = boxes.Count(b => b.IsChecked == true);
             all.IsChecked = n == 0 ? false : n == boxes.Count ? true : null;
-            count.Text = $"Выбрано {n} из {files.Count}" +
-                (files.Count > boxes.Count ? $"   ·   Недоступно {files.Count - boxes.Count}" : "");
+            card.BorderBrush = Paint(n > 0 ? "SelectedBorder" : "Hairline");
+            count.Text = boxes.Count == 0 ? "Недоступно" : $"{n} из {files.Count}";
+            count.Foreground = Paint(boxes.Count == 0 ? "Warning" : "Muted");
+            count.ToolTip = files.Count > boxes.Count ? $"Недоступно файлов — {files.Count - boxes.Count}" : null;
         });
     }
 
@@ -470,7 +470,7 @@ public partial class MainWindow : Window
         SelectAll.IsEnabled = rows.Count > 0;
         SelectAll.Content = files.Count == rows.Count && rows.Count > 0 ? "Снять выбор" : "Выбрать всё";
         ActionButton.IsEnabled = files.Count > 0;
-        Summary.Text = $"Выбрано файлов   {files.Count}     ·     {Size(files.Sum(f => f.Size))}";
+        Summary.Text = $"Выбрано {files.Count} из {visibleFiles.Count}    ·    {Size(files.Sum(f => f.Size))}";
     }
 
     async void ActionClick(object sender, RoutedEventArgs e)
@@ -484,16 +484,15 @@ public partial class MainWindow : Window
             await Run(async () =>
             {
                 await Task.Run(() => Archive.Export(save.FileName, files));
-                MessageBox.Show(this, "Архив сохранён\n" + save.FileName, "CfgBox");
+                Prompt.Show(this, "Архив сохранён", $"Файлов в архиве — {files.Count}.", paths: [save.FileName]);
             });
             return;
         }
         int replaced = files.Count(f => File.Exists(f.Path));
         var running = catalog!.RunningWarning(files);
-        if (running.Length > 0) running += "\n\n";
-        if (MessageBox.Show(this, running + $"Заменить файлов — {replaced}\nСоздать новых — {files.Count - replaced}\n\n" +
-            "Импортируйте только доверенные архивы.\n\nПродолжить?",
-            "Импорт настроек", MessageBoxButton.YesNo, MessageBoxImage.Warning, MessageBoxResult.No) != MessageBoxResult.Yes) return;
+        if (!Prompt.Show(this, "Импортировать настройки?",
+            $"Заменить файлов — {replaced}. Создать новых — {files.Count - replaced}.\nИмпортируйте только доверенные архивы.",
+            "Импортировать", warning: running)) return;
         await Run(async () =>
         {
             var offset = Scroll.VerticalOffset;
@@ -501,18 +500,19 @@ public partial class MainWindow : Window
             imported.Record(files);
             ShowFiles(catalog!, visibleFiles, source);
             Scroll.ScrollToVerticalOffset(offset);
-            MessageBox.Show(this, $"Импортировано файлов — {files.Count}." +
-                (backup == null ? "" : "\n\nПредыдущие настройки доступны в разделе «Резервные копии».\n" + backup), "CfgBox");
+            Prompt.Show(this, "Импорт завершён", $"Импортировано файлов — {files.Count}." +
+                (backup == null ? "" : "\nПредыдущие настройки доступны в разделе «Резервные копии»."),
+                paths: backup == null ? null : [backup]);
         });
     }
 
     MenuItem DeleteCommand(string caption) => new()
     {
-        Header = caption, Style = (Style)FindResource("FileCommand"), Foreground = Paint("Primary"),
+        Header = caption, Style = (Style)FindResource("FileCommand"), Foreground = Paint("Danger"),
         Icon = new System.Windows.Shapes.Path
         {
             Data = Geometry.Parse("M2,5 H18 M7,5 V2 H13 V5 M4,5 L5,18 H15 L16,5 M8,8 V15 M12,8 V15"),
-            Stroke = Paint("Primary"), StrokeThickness = 1.5, StrokeLineJoin = PenLineJoin.Round,
+            Stroke = Paint("Danger"), StrokeThickness = 1.5, StrokeLineJoin = PenLineJoin.Round,
             Width = 21, Height = 20
         }
     };
@@ -528,11 +528,10 @@ public partial class MainWindow : Window
     async void DeleteBackup(BackupInfo backup)
     {
         var apps = string.Join(", ", backup.Files.Select(f => f.App).Distinct());
-        var message = $"Удалить резервную копию без возможности восстановления?\n\n" +
-            $"{apps}\n{backup.ModifiedUtc.ToLocalTime():dd.MM.yyyy HH:mm:ss}   ·   {Size(backup.Size)}\n" +
+        var message = $"{apps}\n{backup.ModifiedUtc.ToLocalTime():dd.MM.yyyy HH:mm:ss}   ·   {Size(backup.Size)}\n" +
             $"{Path.GetFileName(backup.Path)}\n\nТекущие настройки приложений останутся на месте.";
-        if (MessageBox.Show(this, message, "Удаление резервной копии", MessageBoxButton.YesNo,
-            MessageBoxImage.Warning, MessageBoxResult.No) != MessageBoxResult.Yes) return;
+        if (!Prompt.Show(this, "Удалить резервную копию?", message, "Удалить копию",
+            destructive: true, warning: "Восстановить удалённую копию будет невозможно.")) return;
         await Run(async () =>
         {
             var offset = Scroll.VerticalOffset;
@@ -544,33 +543,37 @@ public partial class MainWindow : Window
 
     void ShowHistory(List<BackupInfo> backups)
     {
-        ResetView(HistoryTab, "Резервные копии", "Выберите копию для восстановления. Чтобы удалить её, нажмите правой кнопкой мыши.");
+        ResetView(HistoryTab, "Резервные копии", "Сохранённые версии");
         Hint.ToolTip = BackupDir;
-        Count.Text = $"Сохранено копий   {backups.Count}     ·     {Size(backups.Sum(b => b.Size))}";
+        Count.Text = $"{backups.Count} {Plural(backups.Count, "копия", "копии", "копий")}   ·   {Size(backups.Sum(b => b.Size))}";
         if (backups.Count == 0) Empty("Здесь появятся исходные файлы после первой замены или удаления настроек.");
         foreach (var backup in backups)
         {
             var panel = new StackPanel();
             var header = new DockPanel();
-            var stamp = Text($"{backup.ModifiedUtc.ToLocalTime():dd.MM.yyyy   HH:mm:ss}", "Muted", 14);
-            var info = backup.Error == null ? $"Файлов   {backup.Files.Count}     ·     " : "";
+            var stamp = Text($"{backup.ModifiedUtc.ToLocalTime():dd.MM.yyyy   HH:mm:ss}", "Ink", 14);
+            stamp.FontWeight = FontWeights.SemiBold;
+            var open = Text("Открыть  ›", "Primary", 13);
+            open.Margin = new(18,0,0,0);
+            Dock(header, open, System.Windows.Controls.Dock.Right);
+            var info = backup.Error == null ? $"{backup.Files.Count} {Plural(backup.Files.Count, "файл", "файла", "файлов")}   ·   " : "";
             Dock(header, Text(info + Size(backup.Size)), System.Windows.Controls.Dock.Right);
             header.Children.Add(stamp);
             panel.Children.Add(header);
             foreach (var group in backup.Files.GroupBy(f => f.App))
             {
-                var app = Text(group.Key, "Ink", 17);
+                var app = Text(group.Key, "Ink", 15);
                 app.FontWeight = FontWeights.SemiBold;
                 app.Margin = new(0,10,0,2);
                 panel.Children.Add(app);
-                var items = Text(string.Join("\n", group.Select(f => f.Label)), "Ink", 14);
+                var items = Text(string.Join("\n", group.Select(f => f.Label)), "Muted", 13);
                 items.TextWrapping = TextWrapping.Wrap;
                 items.LineHeight = 21;
                 panel.Children.Add(items);
             }
             if (backup.Error != null)
             {
-                var error = Text("Не удалось прочитать состав копии", "Primary", 15);
+                var error = Text("Не удалось прочитать состав копии", "Danger", 15);
                 error.Margin = new(0,10,0,2);
                 panel.Children.Add(error);
                 var filename = Text(Path.GetFileName(backup.Path));
@@ -583,7 +586,7 @@ public partial class MainWindow : Window
             {
                 Content = panel, HorizontalContentAlignment = HorizontalAlignment.Stretch,
                 Style = (Style)FindResource("CardButton"), FontWeight = FontWeights.Normal,
-                Margin = new(0,0,0,16), Padding = new(24), ToolTip = backup.Path,
+                Margin = new(0,0,0,10), Padding = new(16), ToolTip = backup.Path,
                 ContextMenu = new ContextMenu { Style = (Style)FindResource("FileMenu"), Items = { delete } }
             };
             item.Click += (_, _) => OpenArchive(backup.Path);
