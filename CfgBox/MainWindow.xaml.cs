@@ -32,11 +32,11 @@ public partial class MainWindow : Window
         Closing += (_, e) => e.Cancel = !Shell.IsEnabled;
     }
 
-    static void SetActivity(TextBlock label, string status)
+    void SetActivity(TextBlock label, string status)
     {
         label.Visibility = status.Length == 0 ? Visibility.Collapsed : Visibility.Visible;
         label.Text = "●  " + status;
-        label.Foreground = Paint(status == "Запущено" ? "#76E5A4" : "#FFCA80");
+        label.Foreground = Paint(status == "Запущено" ? "Primary" : "Ink");
     }
 
     async Task RefreshActivity()
@@ -104,7 +104,7 @@ public partial class MainWindow : Window
         else ScanClick(this, new());
     }
 
-    static Brush Paint(string hex) => (Brush)new BrushConverter().ConvertFromString(hex)!;
+    Brush Paint(string token) => (Brush)FindResource(token);
     static string Size(long bytes) => bytes switch
     {
         >= 1048576 => $"{bytes / 1048576d:0.#} МБ",
@@ -116,8 +116,10 @@ public partial class MainWindow : Window
     {
         foreach (var tab in new[] { ExportTab, ImportTab, HistoryTab })
         {
-            tab.Background = tab == active ? Paint("#213C40") : Brushes.Transparent;
-            tab.Foreground = tab == active ? Paint("#66E1C0") : Paint("#BEC9DA");
+            tab.BorderBrush = Paint("Sky");
+            tab.BorderThickness = new Thickness(0,0,0,tab == active ? 2 : 0);
+            tab.Foreground = Paint(tab == active ? "OnDark" : "BodyMuted");
+            tab.FontWeight = tab == active ? FontWeights.SemiBold : FontWeights.Normal;
         }
         history = active == HistoryTab;
         Heading.Text = title;
@@ -139,7 +141,7 @@ public partial class MainWindow : Window
         bool incoming = zip != null;
         ResetView(incoming ? ImportTab : ExportTab, incoming ? "Импорт настроек" : "Экспорт настроек",
             incoming ? "Выберите файлы из архива " + Path.GetFileName(zip)
-                     : "Отметьте приложения или раскройте список, чтобы выбрать отдельные файлы.");
+                     : "Выберите приложения или раскройте список, чтобы отметить отдельные файлы.");
         visibleFiles = files;
         Hint.ToolTip = zip;
         ActionButton.Content = incoming ? "Импортировать" : "Создать архив";
@@ -152,7 +154,7 @@ public partial class MainWindow : Window
         UpdateSelection();
     }
 
-    static TextBlock Text(string text, string color = "#ABB8CD", double size = 13) => new()
+    TextBlock Text(string text, string color = "Muted", double size = 14) => new()
     {
         Text = text, Foreground = Paint(color), FontSize = size, VerticalAlignment = VerticalAlignment.Center,
         TextTrimming = TextTrimming.CharacterEllipsis
@@ -160,7 +162,7 @@ public partial class MainWindow : Window
 
     void Empty(string text)
     {
-        var info = Text(text, "#BBC8DB", 15);
+        var info = Text(text, "Muted", 15);
         info.TextWrapping = TextWrapping.Wrap;
         info.Margin = new Thickness(15, 32, 15, 12);
         Cards.Children.Add(info);
@@ -172,11 +174,11 @@ public partial class MainWindow : Window
         panel.Children.Add(child);
     }
 
-    static System.Windows.Shapes.Path FolderIcon() => new()
+    System.Windows.Shapes.Path FolderIcon() => new()
     {
         Data = Geometry.Parse("M2,16 V4 Q2,2 4,2 H9 L11.5,4.5 H18 Q20,4.5 20,6.5 V8 " +
                               "M2,16 Q2,18 4,18 H18 Q19.5,18 20,16.5 L23,9.5 Q23.5,8 22,8 H7 Q5.5,8 5,9.5 L2,16"),
-        Stroke = Paint("#78E1C5"), StrokeThickness = 1.65, StrokeLineJoin = PenLineJoin.Round,
+        Stroke = Paint("Primary"), StrokeThickness = 1.65, StrokeLineJoin = PenLineJoin.Round,
         StrokeStartLineCap = PenLineCap.Round, StrokeEndLineCap = PenLineCap.Round,
         Stretch = Stretch.Uniform, Width = 21, Height = 17
     };
@@ -226,15 +228,17 @@ public partial class MainWindow : Window
         {
             Owner = this, Title = "Удаление настроек", Width = 600, SizeToContent = SizeToContent.Height,
             ResizeMode = ResizeMode.NoResize, WindowStartupLocation = WindowStartupLocation.CenterOwner,
-            Background = Background, Foreground = Foreground, FontSize = 14, ShowInTaskbar = false
+            Background = Paint("Canvas"), Foreground = Paint("Ink"), FontFamily = FontFamily, FontSize = 14, ShowInTaskbar = false
         };
         var panel = new StackPanel { Margin = new(24) };
         dialog.Content = panel;
-        panel.Children.Add(Text(single ? $"Удалить конфиг {name}?" : $"Удалить все настройки {name}?", "#F2F5FB", 21));
+        var title = Text(single ? $"Удалить конфиг {name}?" : $"Удалить все настройки {name}?", "Ink", 21);
+        title.FontWeight = FontWeights.SemiBold;
+        panel.Children.Add(title);
         var running = catalog.RunningWarning(files);
         if (running.Length > 0)
         {
-            var notice = Text(running, "#FFCA80", 14);
+            var notice = Text(running, "Ink", 14);
             notice.TextWrapping = TextWrapping.Wrap;
             notice.Margin = new(0,12,0,0);
             panel.Children.Add(notice);
@@ -243,25 +247,25 @@ public partial class MainWindow : Window
             ? $"CfgBox сохранит в ZIP и удалит перечисленные файлы ({preview.Count}), включая копии .bak, из которых OBS может вернуть прежние настройки."
             : single
             ? "CfgBox сохранит копию в разделе «Резервные копии» и удалит только указанный файл."
-            : $"Будут удалены все перечисленные файлы ({files.Count}), даже если они не отмечены. Перед удалением CfgBox сохранит их в разделе «Резервные копии».", "#C6D1E2", 14);
+            : $"Будут удалены все перечисленные файлы ({files.Count}), даже если они не отмечены. Перед удалением CfgBox сохранит их в разделе «Резервные копии».", "Ink", 14);
         warning.TextWrapping = TextWrapping.Wrap;
         warning.Margin = new(0,12,0,16);
         panel.Children.Add(warning);
         var list = new StackPanel();
         foreach (var file in preview)
         {
-            var path = Text(file.Path, "#D5DFEF");
+            var path = Text(file.Path, "Ink");
             path.TextWrapping = TextWrapping.Wrap;
             path.Margin = new(12,7,12,7);
             list.Children.Add(path);
         }
-        panel.Children.Add(new ScrollViewer { Content = list, MaxHeight = 230, Background = Paint("#1C2431"),
+        panel.Children.Add(new ScrollViewer { Content = list, MaxHeight = 230, Background = Paint("Parchment"),
             VerticalScrollBarVisibility = ScrollBarVisibility.Auto });
         var actions = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right, Margin = new(0,20,0,0) };
         var style = (Style)FindResource(typeof(Button));
-        var cancel = new Button { Style = style, Content = "Отмена", IsCancel = true, IsDefault = true };
+        var cancel = new Button { Style = (Style)FindResource("OutlineButton"), Content = "Отмена", IsCancel = true, IsDefault = true };
         cancel.Click += (_, _) => dialog.DialogResult = false;
-        var confirm = new Button { Style = style, Content = single ? "Удалить конфиг" : "Удалить все настройки", Background = Paint("#A83846"), Margin = new(10,0,0,0) };
+        var confirm = new Button { Style = style, Content = single ? "Удалить конфиг" : "Удалить все настройки", Margin = new(12,0,0,0) };
         confirm.Click += (_, _) => dialog.DialogResult = true;
         actions.Children.Add(cancel);
         actions.Children.Add(confirm);
@@ -284,52 +288,71 @@ public partial class MainWindow : Window
         });
     }
 
+    Border AppIcon(string name)
+    {
+        // Simple line symbols keep the category readable without external logos.
+        var shape = name switch
+        {
+            "Counter-Strike 2" => "M12 3 A9 9 0 1 1 11.99 3 M12 0 V7 M12 17 V24 M0 12 H7 M17 12 H24 M11 12 H13",
+            "Visual Studio Code" => "M7 6 L1 12 7 18 M17 6 L23 12 17 18 M14 3 L10 21",
+            "OBS Studio" => "M4 5 H14 Q16 5 16 7 V17 Q16 19 14 19 H4 Q2 19 2 17 V7 Q2 5 4 5 Z M16 10 L22 6 V18 L16 14 M6 9 H8",
+            "Minecraft" => "M12 1 L22 6.5 22 17.5 12 23 2 17.5 2 6.5 Z M2 6.5 L12 12 22 6.5 M12 12 V23 M7 4 L17 9.25 M17 4 L7 9.25",
+            _ => "M2 3 H22 V21 H2 Z M6 9 H18 M6 15 H12"
+        };
+        return new Border
+        {
+            Width = 44, Height = 44, CornerRadius = new(8), Background = Paint("Parchment"),
+            Margin = new(8,0,16,0),
+            Child = new System.Windows.Shapes.Path
+            {
+                Data = Geometry.Parse(shape), Width = 24, Height = 24,
+                Stroke = Paint("Ink"), StrokeThickness = 1.7, Stretch = Stretch.Uniform,
+                StrokeLineJoin = PenLineJoin.Round, StrokeStartLineCap = PenLineCap.Round,
+                StrokeEndLineCap = PenLineCap.Round, VerticalAlignment = VerticalAlignment.Center,
+                HorizontalAlignment = HorizontalAlignment.Center
+            }
+        };
+    }
+
     void AddGroup(string name, List<Config> files, bool incoming, bool expanded)
     {
         var stack = new StackPanel();
         Cards.Children.Add(new Border
         {
-            Background = Paint("#1C2431"), CornerRadius = new(12), Margin = new(0,0,0,10),
-            BorderBrush = Paint("#2B3545"), BorderThickness = new(1), Child = stack
+            Background = Paint("Canvas"), CornerRadius = new(18), Margin = new(0,0,0,12),
+            BorderBrush = Paint("Hairline"), BorderThickness = new(1), Child = stack
         });
-        var header = new DockPanel { Margin = new(17,9,10,9) };
+        var header = new DockPanel { Margin = new(12,12,16,12) };
         stack.Children.Add(header);
         var all = new CheckBox { VerticalAlignment = VerticalAlignment.Center, ToolTip = "Все файлы • " + name };
         Dock(header, all, System.Windows.Controls.Dock.Left);
-        var (symbol, tint) = name switch
-        {
-            "Counter-Strike 2" => ("CS", "#FFB85D"),
-            "Visual Studio Code" => ("</>", "#70BEFF"),
-            "OBS Studio" => ("OBS", "#C2ADFF"),
-            "Minecraft" => ("MC", "#97DB82"),
-            _ => ("?", "#B8C6DC")
-        };
-        var badge = Text(symbol, tint, 13);
-        badge.HorizontalAlignment = HorizontalAlignment.Center;
-        badge.FontWeight = FontWeights.Bold;
-        Dock(header, new Border { Background = Paint("#30"+tint[1..]), Width = 42, Height = 42,
-            CornerRadius = new(10), Margin = new(17,0,13,0), Child = badge }, System.Windows.Controls.Dock.Left);
+        Dock(header, AppIcon(name), System.Windows.Controls.Dock.Left);
         var details = new StackPanel { Visibility = expanded ? Visibility.Visible : Visibility.Collapsed };
         stack.Children.Add(details);
         var title = new DockPanel();
-        var arrow = Text(expanded ? "⌃" : "⌄", "#BBC8DB", 18);
+        var arrow = new System.Windows.Shapes.Path
+        {
+            Data = Geometry.Parse("M1 1 L7 7 13 1"), Stroke = Paint("Primary"), StrokeThickness = 1.7,
+            StrokeLineJoin = PenLineJoin.Round, VerticalAlignment = VerticalAlignment.Center,
+            RenderTransformOrigin = new Point(.5,.5), RenderTransform = new RotateTransform(expanded ? 180 : 0)
+        };
         arrow.Margin = new(18,0,0,0);
         Dock(title, arrow, System.Windows.Controls.Dock.Right);
         Dock(title, Text(Size(files.Sum(f => f.Size))), System.Windows.Controls.Dock.Right);
         var caption = new StackPanel();
-        var heading = Text(name, "#F3F6FB", 16);
+        var heading = Text(name, "Ink", 17);
         heading.FontWeight = FontWeights.SemiBold;
         var badges = new WrapPanel();
         heading.Margin = new(0,0,12,0);
         badges.Children.Add(heading);
-        var activity = Text("", "#76E5A4", 12);
+        var activity = Text("", "Primary", 12);
         activity.Margin = new(0,0,12,0);
         activityLabels.Add(name, activity);
         SetActivity(activity, catalog!.ActivityLabel(name));
         badges.Children.Add(activity);
         if (incoming && imported.Label(files) is { Length: > 0 } result)
         {
-            var done = Text("✓  " + result, "#8FCBFF", 12);
+            var done = Text("✓  " + result, "Primary", 12);
             done.Margin = new(0,0,8,0);
             badges.Children.Add(done);
         }
@@ -337,13 +360,13 @@ public partial class MainWindow : Window
         var count = Text("");
         caption.Children.Add(count);
         title.Children.Add(caption);
-        var expand = new Button { Content = title, HorizontalContentAlignment = HorizontalAlignment.Stretch,
+        var expand = new Button { Style = (Style)FindResource("LinkButton"), Content = title, HorizontalContentAlignment = HorizontalAlignment.Stretch,
             Background = Brushes.Transparent, Padding = new(0,4,8,4), ToolTip = "Показать или скрыть файлы" };
         expand.Click += (_, _) =>
         {
             var show = details.Visibility != Visibility.Visible;
             details.Visibility = show ? Visibility.Visible : Visibility.Collapsed;
-            arrow.Text = show ? "⌃" : "⌄";
+            arrow.RenderTransform = new RotateTransform(show ? 180 : 0);
         };
         header.Children.Add(expand);
 
@@ -351,13 +374,13 @@ public partial class MainWindow : Window
         foreach (var file in files)
         {
             bool available = !string.IsNullOrEmpty(file.Path);
-            var line = new DockPanel { Margin = new(17,0,18,0), ToolTip = available ? file.Path : "Проверьте установку игры и аккаунт Steam" };
+            var line = new DockPanel { Margin = new(12,0,12,0), ToolTip = available ? file.Path : "Проверьте установку игры и аккаунт Steam" };
             var box = new CheckBox { IsEnabled = available, VerticalAlignment = VerticalAlignment.Center, Margin = new(0,0,16,0) };
             Dock(line, box, System.Windows.Controls.Dock.Left);
             bool exists = available && File.Exists(file.Path);
             var location = new Button
             {
-                Content = FolderIcon(),
+                Content = FolderIcon(), Style = (Style)FindResource("LinkButton"), Width = 44, Height = 44,
                 Padding = new(8,6,8,6), Margin = new(12,0,0,0), VerticalAlignment = VerticalAlignment.Center,
                 IsEnabled = available, Background = Brushes.Transparent,
                 ToolTip = !available ? "Путь недоступен" : exists ? "Показать файл в Проводнике" : "Открыть ближайшую существующую папку"
@@ -383,20 +406,20 @@ public partial class MainWindow : Window
             Dock(line, Text(Size(file.Size)), System.Windows.Controls.Dock.Right);
             if (incoming)
             {
-                var state = imported.Contains(file) ? Text("✓  Импортировано", "#8FCBFF") :
-                    Text(!available ? "Недоступно" : exists ? "Замена" : "Новый файл", exists ? "#FFCA80" : available ? "#66E1C0" : "#ABB8CD");
+                var state = imported.Contains(file) ? Text("✓  Импортировано", "Primary") :
+                    Text(!available ? "Недоступно" : exists ? "Заменить" : "Новый файл", exists ? "Ink" : available ? "Primary" : "Muted");
                 state.Margin = new(10,0,20,0);
                 Dock(line, state, System.Windows.Controls.Dock.Right);
             }
-            var label = Text(file.Label, "#D5DFEF");
+            var label = Text(file.Label, "Ink");
             label.ToolTip = file.Label + "\n" + file.Path;
-            var toggle = new Button { Content = label, HorizontalContentAlignment = HorizontalAlignment.Stretch,
+            var toggle = new Button { Style = (Style)FindResource("LinkButton"), Content = label, HorizontalContentAlignment = HorizontalAlignment.Stretch,
                 Padding = new(0,11,0,11), Background = Brushes.Transparent, IsEnabled = available };
             toggle.Click += (_, _) => { box.IsChecked = box.IsChecked != true; UpdateSelection(); };
             line.Children.Add(toggle);
             details.Children.Add(new Border
             {
-                BorderBrush = Paint("#303949"), BorderThickness = new(0,1,0,0), Child = line,
+                BorderBrush = Paint("Divider"), BorderThickness = new(0,1,0,0), Child = line,
                 Background = Brushes.Transparent,
                 ContextMenu = menu
             });
@@ -409,9 +432,9 @@ public partial class MainWindow : Window
         {
             var remove = new Button
             {
-                Content = "Удалить все настройки", Foreground = Paint("#FF9EA6"), Background = Paint("#382830"),
+                Content = "Удалить все настройки", Style = (Style)FindResource("LinkButton"),
                 HorizontalAlignment = HorizontalAlignment.Right, Padding = new(12,7,12,7),
-                Margin = new(0,6,16,14), FontSize = 13, ToolTip = $"Удалить все найденные настройки {name}"
+                Margin = new(0,4,12,8), FontSize = 14, ToolTip = $"Удалить все найденные настройки {name}"
             };
             remove.Click += (_, _) => DeleteSettings(name, files);
             details.Children.Add(remove);
@@ -485,11 +508,11 @@ public partial class MainWindow : Window
 
     MenuItem DeleteCommand(string caption) => new()
     {
-        Header = caption, Style = (Style)FindResource("FileCommand"), Foreground = Paint("#FF9EA6"),
+        Header = caption, Style = (Style)FindResource("FileCommand"), Foreground = Paint("Primary"),
         Icon = new System.Windows.Shapes.Path
         {
             Data = Geometry.Parse("M2,5 H18 M7,5 V2 H13 V5 M4,5 L5,18 H15 L16,5 M8,8 V15 M12,8 V15"),
-            Stroke = Paint("#FF9EA6"), StrokeThickness = 1.5, StrokeLineJoin = PenLineJoin.Round,
+            Stroke = Paint("Primary"), StrokeThickness = 1.5, StrokeLineJoin = PenLineJoin.Round,
             Width = 21, Height = 20
         }
     };
@@ -521,7 +544,7 @@ public partial class MainWindow : Window
 
     void ShowHistory(List<BackupInfo> backups)
     {
-        ResetView(HistoryTab, "Резервные копии", "Нажмите на копию для восстановления. Для удаления нажмите правой кнопкой мыши.");
+        ResetView(HistoryTab, "Резервные копии", "Выберите копию для восстановления. Чтобы удалить её, нажмите правой кнопкой мыши.");
         Hint.ToolTip = BackupDir;
         Count.Text = $"Сохранено копий   {backups.Count}     ·     {Size(backups.Sum(b => b.Size))}";
         if (backups.Count == 0) Empty("Здесь появятся исходные файлы после первой замены или удаления настроек.");
@@ -529,25 +552,25 @@ public partial class MainWindow : Window
         {
             var panel = new StackPanel();
             var header = new DockPanel();
-            var stamp = Text($"{backup.ModifiedUtc.ToLocalTime():dd.MM.yyyy   HH:mm:ss}", "#D9E3F3", 14);
+            var stamp = Text($"{backup.ModifiedUtc.ToLocalTime():dd.MM.yyyy   HH:mm:ss}", "Muted", 14);
             var info = backup.Error == null ? $"Файлов   {backup.Files.Count}     ·     " : "";
             Dock(header, Text(info + Size(backup.Size)), System.Windows.Controls.Dock.Right);
             header.Children.Add(stamp);
             panel.Children.Add(header);
             foreach (var group in backup.Files.GroupBy(f => f.App))
             {
-                var app = Text(group.Key, "#78E1C5", 16);
+                var app = Text(group.Key, "Ink", 17);
                 app.FontWeight = FontWeights.SemiBold;
                 app.Margin = new(0,10,0,2);
                 panel.Children.Add(app);
-                var items = Text(string.Join("\n", group.Select(f => f.Label)), "#CCD6E7", 13);
+                var items = Text(string.Join("\n", group.Select(f => f.Label)), "Ink", 14);
                 items.TextWrapping = TextWrapping.Wrap;
                 items.LineHeight = 21;
                 panel.Children.Add(items);
             }
             if (backup.Error != null)
             {
-                var error = Text("Не удалось прочитать состав копии", "#FF9EA6", 15);
+                var error = Text("Не удалось прочитать состав копии", "Primary", 15);
                 error.Margin = new(0,10,0,2);
                 panel.Children.Add(error);
                 var filename = Text(Path.GetFileName(backup.Path));
@@ -559,8 +582,8 @@ public partial class MainWindow : Window
             var item = new Button
             {
                 Content = panel, HorizontalContentAlignment = HorizontalAlignment.Stretch,
-                Background = Paint("#1C2431"), FontWeight = FontWeights.Normal,
-                Margin = new(0,0,0,10), Padding = new(18,15,18,15), ToolTip = backup.Path,
+                Style = (Style)FindResource("CardButton"), FontWeight = FontWeights.Normal,
+                Margin = new(0,0,0,16), Padding = new(24), ToolTip = backup.Path,
                 ContextMenu = new ContextMenu { Style = (Style)FindResource("FileMenu"), Items = { delete } }
             };
             item.Click += (_, _) => OpenArchive(backup.Path);
