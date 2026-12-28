@@ -6,6 +6,8 @@ namespace CfgBox;
 
 internal static class DiscoveryPaths
 {
+    static readonly char[] InvalidNameChars = Path.GetInvalidFileNameChars();
+
     internal static bool SafeRelative(string value) =>
         !string.IsNullOrEmpty(value) && value.Split('/').All(SafeName);
 
@@ -14,7 +16,7 @@ internal static class DiscoveryPaths
     internal static bool SafeName(string name)
     {
         if (name.Length is 0 or > 255 || name[^1] is ' ' or '.') return false;
-        if (name.IndexOfAny(Path.GetInvalidFileNameChars()) >= 0 || name.Contains('~')) return false;
+        if (name.IndexOfAny(InvalidNameChars) >= 0 || name.Contains('~')) return false;
         return !IsReservedDeviceName(name);
     }
 

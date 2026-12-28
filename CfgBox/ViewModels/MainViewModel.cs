@@ -79,14 +79,14 @@ public sealed partial class MainViewModel : ObservableObject
         this.createCatalog = createCatalog;
         this.loadIcons = loadIcons;
         this.backupDirectory = backupDirectory ?? (() => SettingsLoader.BackupDirectory);
-        History = new(path => _ = Run(() => OpenArchive(path)), ConfirmBackupDeletion, Error, createCatalog, this.backupDirectory);
+        History = new(path => RunAsync(() => OpenArchive(path)), ConfirmBackupDeletion, Error, createCatalog, this.backupDirectory);
         History.PropertyChanged += (_, e) => { if (e.PropertyName == nameof(History.IsBusy)) BusyChanged(); };
         History.Changed += RefreshBackupCards;
-        Scan = new(() => _ = Run(ScanAsync));
-        Open = new(() => _ = Run(PickArchive));
-        Backups = new(() => _ = Run(LoadHistory));
-        Secondary = new(() => CurrentCommand.Execute(null));
-        Transfer = new(() => _ = Run(TransferFiles), () => Files.HasSelection && !IsHistory);
+        Scan = new(() => RunAsync(ScanAsync));
+        Open = new(() => RunAsync(PickArchive));
+        Backups = new(() => RunAsync(LoadHistory));
+        Secondary = new(() => CurrentCommand.ExecuteAsync(null));
+        Transfer = new(() => RunAsync(TransferFiles), () => Files.HasSelection && !IsHistory);
         Files.PropertyChanged += (_, e) =>
         {
             if (e.PropertyName == nameof(Files.HasSelection)) Transfer.Notify();
@@ -94,15 +94,15 @@ public sealed partial class MainViewModel : ObservableObject
             if (e.PropertyName == nameof(Files.Items)) Raise(nameof(VisibleItems));
             if (e.PropertyName == nameof(Files.CountText)) Raise(nameof(CountText));
         };
-        Add = new(() => _ = Run(ChooseApplication));
-        AddFiles = new(name => _ = Run(() => Attach(new(name, false))));
-        AddFolder = new(name => _ = Run(() => Attach(new(name, true))));
-        Choose = new(file => _ = Run(() => ChangeDestination(file)));
+        Add = new(() => RunAsync(ChooseApplication));
+        AddFiles = new(name => RunAsync(() => Attach(new(name, false))));
+        AddFolder = new(name => RunAsync(() => Attach(new(name, true))));
+        Choose = new(file => RunAsync(() => ChangeDestination(file)));
         Reveal = new(file => ui.Reveal(file.Path));
-        Forget = new(file => _ = Run(() => RemoveEntry(file, false)));
-        ForgetFolder = new(file => _ = Run(() => RemoveEntry(file, true)));
-        Delete = new(file => _ = Run(() => DeleteSettings(file.App, [file], true)));
-        DeleteAll = new(group => _ = Run(() => DeleteSettings(group.Name, group.Detected, false)));
+        Forget = new(file => RunAsync(() => RemoveEntry(file, false)));
+        ForgetFolder = new(file => RunAsync(() => RemoveEntry(file, true)));
+        Delete = new(file => RunAsync(() => DeleteSettings(file.App, [file], true)));
+        DeleteAll = new(group => RunAsync(() => DeleteSettings(group.Name, group.Detected, false)));
     }
 
     RelayCommand CurrentCommand => IsHistory ? Backups : IsImport ? Open : Scan;
@@ -115,7 +115,7 @@ public sealed partial class MainViewModel : ObservableObject
 
     void Error(Exception ex) => ui.Ask("Не удалось выполнить операцию", ex.Message);
 
-    async Task Run(Func<Task> operation)
+    async Task RunAsync(Func<Task> operation)
     {
         if (IsBusy) return;
         running = true;
@@ -135,7 +135,7 @@ public sealed partial class MainViewModel : ObservableObject
 
     async Task LoadHistory()
     {
-        await History.LoadAsync();
+        if (!await History.LoadAsync()) return;
         await loadIcons(History.Backups.SelectMany(b => b.Files), false);
         Navigate(Page.History, null);
         RefreshBackupCards();

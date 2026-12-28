@@ -19,7 +19,8 @@ internal static class DefinitionValidator
     }
 
     static bool HasValidName(string name) =>
-        Catalog.SafeRelative(name) && !name.Contains('/');
+        Catalog.SafeRelative(name) && !name.Contains('/') &&
+        !name.Equals(Catalog.CustomApp, StringComparison.OrdinalIgnoreCase);
 
     static void ValidateLocation(ConfigLocation? location, HashSet<string> keys, string path)
     {
@@ -43,6 +44,9 @@ internal static class DefinitionValidator
     {
         if (rule == null || !FilePattern.Valid(rule))
             throw new InvalidDataException($"Недопустимое правило в {path} — {rule?.Key}.");
+
+        if (CustomKey.IsCustom("", rule.Key))
+            throw new InvalidDataException($"Ключ «{rule.Key}» в {path} зарезервирован для пользовательских файлов.");
 
         RegisterKey(rule.Key);
         if (rule.Companion != null) RegisterKey(rule.Key + rule.Companion);

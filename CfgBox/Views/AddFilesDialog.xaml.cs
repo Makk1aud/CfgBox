@@ -6,7 +6,6 @@ namespace CfgBox;
 
 public partial class AddFilesDialog : Window
 {
-    readonly Func<string, double, Border> icon;
     readonly AddFilesViewModel model;
 
     public string SelectedApp { get; private set; } = Catalog.CustomApp;
@@ -14,8 +13,8 @@ public partial class AddFilesDialog : Window
 
     public AddFilesDialog(Window owner, IEnumerable<string> supportedApps, Func<string, double, Border> icon)
     {
-        this.icon = icon;
         InitializeComponent();
+        ((ViewFactory)Resources["AddIconFactory"]).Create = value => value is string name ? icon(name, 24) : null;
         if (owner.IsLoaded) Owner = owner;
         MaxHeight = SystemParameters.WorkArea.Height * .85;
         SourceInitialized += (_, _) => Prompt.DarkTitleBar(this);
@@ -29,18 +28,14 @@ public partial class AddFilesDialog : Window
         };
         model.PropertyChanged += (_, e) =>
         {
-            if (e.PropertyName == nameof(model.Matches)) Scroll.ScrollToTop();
+            if (e.PropertyName == nameof(model.Matches) &&
+                Apps.Template?.FindName("Scroll", Apps) is ScrollViewer scroll)
+                scroll.ScrollToTop();
         };
         DataContext = model;
     }
 
     void FocusSearch(object sender, RoutedEventArgs e) => Search.FocusInput();
-
-    void LoadIcon(object sender, RoutedEventArgs e)
-    {
-        if (sender is ContentControl { DataContext: AddFilesViewModel.Choice choice } host)
-            host.Content = icon(choice.Name, 24);
-    }
 
     void OnKey(object sender, KeyEventArgs e)
     {

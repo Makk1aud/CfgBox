@@ -92,5 +92,13 @@ internal static class FileListTests
         Check(list.Items.Count == 1 && list.Selected.Count == 4096, "Collapsed list kept extra rows or lost selection");
         list.ToggleAll.Execute(null);
         Check(!list.HasSelection && summaryUpdates == 2, "Batch deselection failed");
+        var row = group.Rows[123];
+        row.Toggle.Execute(null);
+        list.Filter("PUBG");
+        Check(list.Summary.Contains("1 КБ") && list.Summary.Contains("Скрыто 1"), "Hidden size lost");
+        list.Filter("");
+        Check(list.Selected.Single() == row.File && group.All == null, "Wrong partial selection");
+        group.All = true;
+        Check(list.Summary.Contains("4 МБ"), "Repeated selection double-counted bytes");
     }
 }

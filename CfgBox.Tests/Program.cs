@@ -5,11 +5,17 @@ using CfgBox.Tests.Infrastructure;
 
 var cases = new (string Name, Action<TestFolder> Run)[]
 {
+    ("DiscoveryIntegrityTests / Batch", DiscoveryIntegrityTests.Batch),
+    ("DiscoveryIntegrityTests / InvalidWatch", DiscoveryIntegrityTests.InvalidWatch),
+    ("DiscoveryIntegrityTests / ConflictingRules", DiscoveryIntegrityTests.ConflictingRules),
+    ("ArchiveRecoveryTests / ExpiredApproval", ArchiveRecoveryTests.ExpiredApproval),
+    ("ArchiveRecoveryTests / MixedRollback", ArchiveRecoveryTests.MixedRollback),
+    ("ArchiveRecoveryTests / PreserveLaterEdit", ArchiveRecoveryTests.PreserveLaterEdit),
+    ("ArchiveRecoveryTests / RestoreBackup", ArchiveRecoveryTests.RestoreBackup),
     ("Stream large Deadlock VPKs and keep normal limits", ModTests.LargeMod),
     ("Restore nested Deadlock mods to a second library", CatalogExpansionTests.Mods),
     ("Transfer local game settings and versioned IDE profiles", CatalogExpansionTests.Profiles),
     ("Scan and import PUBG INI files selectively", PubgTests.Scan),
-    ("Run scan, export, selective import, history and restore via MVVM commands", WorkflowTests.RoundTrip),
     ("DiscoveryTests / CorruptIndex", DiscoveryTests.CorruptIndex),
     ("ImportPlanTests / Snapshot", ImportPlanTests.Snapshot),
     ("ImportPlanTests / Approval", ImportPlanTests.Approval),
@@ -66,13 +72,23 @@ var cases = new (string Name, Action<TestFolder> Run)[]
     ("Reject traversal in a manifest", SecurityTests.Traversal)
 };
 
+static Func<TestFolder, Task> Synchronous(Action<TestFolder> run) => folder =>
+{
+    run(folder);
+    return Task.CompletedTask;
+};
+
+var suite = cases.Select(test => (test.Name, Run: Synchronous(test.Run))).ToList();
+suite.Add(("Run scan, export, selective import, history and restore via MVVM commands", WorkflowTests.RoundTripAsync));
+suite.Add(("Keep active view and selection when history cannot load", WorkflowTests.HistoryFailureAsync));
+
 int failures = 0;
-foreach (var test in cases)
+foreach (var test in suite)
 {
     try
     {
         using var folder = new TestFolder();
-        test.Run(folder);
+        await test.Run(folder);
         Console.WriteLine($"PASS {test.Name}");
     }
     catch (Exception e)

@@ -65,12 +65,14 @@ internal static class ArchiveFormat
 
     internal static bool Same(string a, string b) => string.Equals(a, b, StringComparison.OrdinalIgnoreCase);
 
+    static readonly char[] InvalidNameChars = Path.GetInvalidFileNameChars();
+
     static bool IsValidEntryName(string name)
     {
         if (string.IsNullOrWhiteSpace(name)) return false;
         if (name.Length > 255) return false;
         if (name.EndsWith('.') || name.EndsWith(' ')) return false;
-        return name.IndexOfAny(Path.GetInvalidFileNameChars()) < 0;
+        return name.IndexOfAny(InvalidNameChars) < 0;
     }
 
     static void CheckName(string name)
@@ -96,7 +98,7 @@ internal static class ArchiveFormat
         if (manifest is not { Version: 1, Files.Count: > 0 and <= CountLimit })
             throw new InvalidDataException("Нужен архив CfgBox версии 1 с файлами настроек.");
 
-        var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        var seen = new HashSet<string>(manifest.Files.Count, StringComparer.OrdinalIgnoreCase);
         var budget = new SizeBudget();
         foreach (var item in manifest.Files)
         {

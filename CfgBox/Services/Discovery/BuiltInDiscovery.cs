@@ -9,13 +9,16 @@ internal sealed class BuiltInDiscovery
 
     sealed record Mapping(string Root, ConfigRule Rule, FilePattern Pattern, bool Companion = false);
 
-    internal BuiltInDiscovery(IEnumerable<AppDefinition> apps, Dictionary<string, string> roots)
+    readonly string[] libraries;
+
+    internal BuiltInDiscovery(IEnumerable<AppDefinition> apps, Dictionary<string, string> roots, string[] libraries)
     {
+        this.libraries = libraries;
         foreach (var app in apps)
             mappings[app.Name] = BuildMappings(app, roots);
     }
 
-    private static List<Mapping> BuildMappings(AppDefinition app, Dictionary<string, string> roots)
+    private List<Mapping> BuildMappings(AppDefinition app, Dictionary<string, string> roots)
     {
         var rules = new List<Mapping>();
         foreach (var location in app.Locations)
@@ -32,11 +35,11 @@ internal sealed class BuiltInDiscovery
         return rules;
     }
 
-    private static string? ResolveRoot(ConfigLocation location, Dictionary<string, string> roots)
+    private string? ResolveRoot(ConfigLocation location, Dictionary<string, string> roots)
     {
         var relative = Native(location.Directory);
         if (location.Root == "SteamLibrary")
-            return SteamLocator.FindLibraryPath(roots["Steam"], relative, Directory.Exists);
+            return SteamLocator.FindLibraryPath(libraries, relative, Directory.Exists);
 
         var root = roots[location.Root];
         return Path.IsPathFullyQualified(root) ? Path.Combine(root, relative) : null;
@@ -103,9 +106,9 @@ internal sealed class BuiltInDiscovery
     {
         matched = null;
         if (string.IsNullOrEmpty(app) || !mappings.TryGetValue(app, out var rules)) return null;
-        if (key is not { Length: > 0 and <= 512 } || !SafeRelative(key)) return null;
-
+        if (key is not { Length: > 0 and <= 512 }) return null;
         var parts = key.Split('/');
+        if (!parts.All(SafeName)) return null;
         var mapping = rules.FirstOrDefault(rule => MatchesKey(rule.Pattern, parts));
         if (mapping == null) return null;
 

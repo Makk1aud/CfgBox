@@ -34,9 +34,10 @@ public sealed partial class Catalog
             ["Documents"] = documents ?? Path.GetFullPath("../Documents", roaming)
         };
         activity = new ProcessActivity(apps, isRunning);
-        builtIn = new BuiltInDiscovery(apps.Values, roots);
+        var libraries = SteamLocator.SteamLibraries(steam).Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
+        builtIn = new BuiltInDiscovery(apps.Values, roots, libraries);
         index = new CustomFileIndex(roots["Local"]);
-        custom = new CustomPaths(roots, profile, desktop, index);
+        custom = new CustomPaths(roots, profile, desktop, index, libraries);
     }
 
     public string? ScanWarning => index.Warning;

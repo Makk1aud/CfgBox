@@ -8,13 +8,17 @@ internal sealed partial class CustomPaths
     readonly Dictionary<string, string> roots;
     readonly CustomFileIndex index;
     readonly bool searchDrives;
+    readonly string[] libraries;
+    readonly KeyValuePair<string, string>[] orderedRoots;
     readonly Dictionary<string, string> chosen = [];
 
-    public CustomPaths(Dictionary<string, string> folders, string? profile, string? desktop, CustomFileIndex index)
+    public CustomPaths(Dictionary<string, string> folders, string? profile, string? desktop, CustomFileIndex index, string[] libraries)
     {
         roots = new(folders);
         if (profile != null) roots["Profile"] = profile;
         if (desktop != null) roots["Desktop"] = desktop;
+        orderedRoots = roots.OrderByDescending(pair => pair.Value.Length).ToArray();
+        this.libraries = libraries;
         searchDrives = profile != null;
         this.index = index;
     }
@@ -28,11 +32,11 @@ internal sealed partial class CustomPaths
 
     string PortableKey(string path)
     {
-        foreach (var library in SteamLocator.SteamLibraries(roots["Steam"]))
+        foreach (var library in libraries)
             if (RelativeTo(library, path) is { } file && file.Contains('/'))
                 return "Library/" + file;
 
-        foreach (var (name, root) in roots.OrderByDescending(pair => pair.Value.Length))
+        foreach (var (name, root) in orderedRoots)
             if (RelativeTo(root, path) is { } relative) return name + "/" + relative;
 
         return "Disk/" + path[0] + "/" + path[3..].Replace('\\', '/');
@@ -79,8 +83,8 @@ internal sealed partial class CustomPaths
         var relative = Native(parts[1]);
         if (parts[0] == "Disk") return FindOnDisk(relative);
         if (parts[0] == "Library")
-            return SteamLocator.FindLibraryPath(roots["Steam"], relative, File.Exists)
-                ?? SteamLocator.FindLibraryPath(roots["Steam"], relative, path => Directory.Exists(Path.GetDirectoryName(path)));
+            return SteamLocator.FindLibraryPath(libraries, relative, File.Exists)
+                ?? SteamLocator.FindLibraryPath(libraries, relative, path => Directory.Exists(Path.GetDirectoryName(path)));
         if (!roots.TryGetValue(parts[0], out var root)) return null;
         return Path.IsPathFullyQualified(root) ? Path.Combine(root, relative) : null;
     }

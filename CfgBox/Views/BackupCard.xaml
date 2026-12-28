@@ -6,6 +6,7 @@
         <ResourceDictionary>
             <ResourceDictionary.MergedDictionaries>
                 <ResourceDictionary Source="/CfgBox;component/Styles/Theme.xaml"/>
+                <ResourceDictionary Source="/CfgBox;component/Styles/RecyclingList.xaml"/>
             </ResourceDictionary.MergedDictionaries>
             <BooleanToVisibilityConverter x:Key="VisibleIf"/>
             <DataTemplate x:Key="Details">
@@ -20,7 +21,8 @@
                                         <TextBlock Text="{Binding Name}" FontWeight="SemiBold" Margin="0,0,0,5"
                                                    Foreground="{StaticResource Ink}" FontSize="14"
                                                    Visibility="{Binding DataContext.MultipleApps, RelativeSource={RelativeSource AncestorType=ItemsControl}, Converter={StaticResource VisibleIf}}"/>
-                                        <ItemsControl ItemsSource="{Binding Files}" FontSize="13" Foreground="{StaticResource Muted}">
+                                        <ItemsControl ItemsSource="{Binding Files}" Style="{StaticResource RecyclingList}" MaxHeight="300"
+                                                      FontSize="13" Foreground="{StaticResource Muted}">
                                             <ItemsControl.ItemTemplate>
                                                 <DataTemplate>
                                                     <DockPanel Margin="0,4">

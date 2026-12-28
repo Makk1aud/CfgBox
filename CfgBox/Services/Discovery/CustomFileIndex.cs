@@ -59,8 +59,21 @@ internal sealed class CustomFileIndex(string local)
     static bool ValidEntry(JsonProperty entry)
     {
         if (!SafeRelative(entry.Name) || !entry.Name.Contains('/')) return false;
-        if (entry.Value.ValueKind != JsonValueKind.String) return false;
+        if (!IsValidKey(entry.Name) || entry.Value.ValueKind != JsonValueKind.String) return false;
         return Path.IsPathFullyQualified(entry.Value.GetString()!);
+    }
+
+    static bool IsValidKey(string key)
+    {
+        if (key.StartsWith("@watch/", StringComparison.Ordinal))
+        {
+            // A watched root must encode exactly the boundary before its first child.
+            var group = key["@watch/".Length..];
+            return CustomKey.Folder(group + "/item") == group;
+        }
+        if (key.StartsWith("@skip/", StringComparison.Ordinal))
+            return CustomKey.Folder(key["@skip/".Length..]) != null;
+        return CustomKey.Matches(CustomKey.Owner(key), key);
     }
 
     internal void Save(Dictionary<string, string> files)

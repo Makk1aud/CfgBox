@@ -23,7 +23,7 @@ internal static class WorkflowTests
         }
     }
 
-    public static void RoundTrip(TestFolder t)
+    public static async Task RoundTripAsync(TestFolder t)
     {
         var dialogs = new Dialogs(t);
         MainViewModel Window(string machine) => new(dialogs, () => t.Pc(machine),
@@ -33,24 +33,24 @@ internal static class WorkflowTests
         t.Write("src", TestFolder.Bindings, "keys");
         t.Write("dst", TestFolder.Settings, "old");
         var source = Window("src");
-        Run(source, source.Scan);
+        await RunAsync(source, source.Scan);
         source.Files.ToggleAll.Execute(null);
-        Run(source, source.Transfer);
+        await RunAsync(source, source.Transfer);
         Check(File.Exists(t.Zip), "Export command failed");
 
         var target = Window("dst");
-        Run(target, target.Open);
+        await RunAsync(target, target.Open);
         Check(target.IsImport && target.Files.Groups.Single().Expanded, "Import did not expand");
         target.Files.Groups.Single().Rows.Single(row => row.Exists).Toggle.Execute(null);
         dialogs.Accept = false;
-        Run(target, target.Transfer);
+        await RunAsync(target, target.Transfer);
         Check(t.Read(TestFolder.Settings) == "old" && target.Files.HasSelection, "Cancellation lost state");
         dialogs.Accept = true;
-        Run(target, target.Transfer);
+        await RunAsync(target, target.Transfer);
         Check(t.Read(TestFolder.Settings) == "source", string.Join(" / ", dialogs.Messages));
         Check(!File.Exists(t.At("dst", TestFolder.Bindings)), "Imported unchecked file");
         Check(target.Files.Groups.Single().Rows.Count(row => row.Imported) == 1, "Missing status");
-        Run(target, target.Backups);
+        await RunAsync(target, target.Backups);
         Check(target.IsHistory && target.VisibleItems.Count() == 1, "No backup card");
         target.Query = "PUBG";
         Check(!target.VisibleItems.Any(), "History filter ignored");
@@ -58,27 +58,30 @@ internal static class WorkflowTests
         var card = (BackupCardViewModel)target.VisibleItems.Single();
         card.Toggle.Execute(null);
         Check(card.IsExpanded, "Backup did not expand");
-        Run(target, card.Restore);
+        await RunAsync(target, card.Restore);
         Check(target.IsImport && target.Query == "", "Restore kept stale search");
         target.Files.ToggleAll.Execute(null);
-        Run(target, target.Transfer);
+        await RunAsync(target, target.Transfer);
         Check(t.Read(TestFolder.Settings) == "old", "Restore failed");
     }
 
-    static void Run(MainViewModel model, RelayCommand command)
+    public static async Task HistoryFailureAsync(TestFolder t)
     {
-        var idle = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-        void OnChange(object? sender, System.ComponentModel.PropertyChangedEventArgs args)
-        {
-            if (args.PropertyName == nameof(model.Ready) && model.Ready) idle.TrySetResult();
-        }
+        t.Write("src", TestFolder.Settings, "source");
+        var dialogs = new Dialogs(t);
+        var model = new MainViewModel(dialogs, () => t.Pc("src"), (_, _) => Task.CompletedTask,
+            () => throw new IOException("Backup storage unavailable"));
+        await RunAsync(model, model.Scan);
+        await RunAsync(model, model.Files.ToggleAll);
+        await RunAsync(model, model.Backups);
+        Check(model.IsExport && model.Files.HasSelection, "Load error changed the current page");
+        Check(dialogs.Messages.Single().Contains("Backup storage unavailable"), "Missing failure notification");
+    }
+
+    static async Task RunAsync(MainViewModel model, RelayCommand command)
+    {
         Check(command.CanExecute(null), "Disabled command");
-        model.PropertyChanged += OnChange;
-        try
-        {
-            command.Execute(null);
-            Check(idle.Task.Wait(TimeSpan.FromSeconds(15)), "Command did not return to idle");
-        }
-        finally { model.PropertyChanged -= OnChange; }
+        await command.ExecuteAsync(null).WaitAsync(TimeSpan.FromSeconds(15));
+        Check(model.Ready, "Command did not return to idle");
     }
 }

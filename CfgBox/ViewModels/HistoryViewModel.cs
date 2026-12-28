@@ -3,7 +3,7 @@ using System.IO;
 namespace CfgBox;
 
 public sealed class HistoryViewModel(
-    Action<string> open, Func<BackupInfo, bool> confirmDelete, Action<Exception> onError,
+    Func<string, Task> open, Func<BackupInfo, bool> confirmDelete, Action<Exception> onError,
     Func<Catalog> createCatalog, Func<string> backupDirectory) : ObservableObject
 {
     bool busy;
@@ -26,15 +26,20 @@ public sealed class HistoryViewModel(
     public IReadOnlyList<BackupCardViewModel> Cards { get; private set; } = [];
     public string CountText => $"{Backups.Count} {DisplayFormat.Plural(Backups.Count, "копия", "копии", "копий")}   ·   {DisplayFormat.Size(Backups.Sum(b => b.Size))}";
 
-    public async Task LoadAsync()
+    public async Task<bool> LoadAsync()
     {
-        if (IsBusy) return;
+        if (IsBusy) return false;
         try
         {
             IsBusy = true;
             await RefreshAsync();
+            return true;
         }
-        catch (Exception ex) { onError(ex); }
+        catch (Exception ex)
+        {
+            onError(ex);
+            return false;
+        }
         finally { IsBusy = false; }
     }
 
@@ -45,7 +50,7 @@ public sealed class HistoryViewModel(
         var cards = backups.Select(backup => new BackupCardViewModel(
             backup, expanded.Contains(backup.Path),
             new RelayCommand(() => open(backup.Path), () => !IsBusy && backup.Error == null),
-            new RelayCommand(() => Delete(backup), () => !IsBusy))).ToList();
+            new RelayCommand(() => DeleteAsync(backup), () => !IsBusy))).ToList();
 
         Backups = backups;
         Cards = cards;
@@ -54,7 +59,7 @@ public sealed class HistoryViewModel(
         Raise(nameof(CountText));
     }
 
-    async void Delete(BackupInfo backup)
+    async Task DeleteAsync(BackupInfo backup)
     {
         if (IsBusy) return;
         try

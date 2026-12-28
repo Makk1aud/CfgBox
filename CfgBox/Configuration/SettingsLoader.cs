@@ -10,6 +10,7 @@ internal static class SettingsLoader
     static readonly JsonSerializerOptions Options = new()
     {
         PropertyNameCaseInsensitive = true,
+        AllowDuplicateProperties = false,
         UnmappedMemberHandling = JsonUnmappedMemberHandling.Disallow,
         RespectRequiredConstructorParameters = true,
         RespectNullableAnnotations = true

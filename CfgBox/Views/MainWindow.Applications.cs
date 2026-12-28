@@ -10,10 +10,10 @@ public partial class MainWindow
     {
         if (reset) installedIcons.Clear();
         var missing = files.Select(f => f.App).Distinct()
-            .Where(name => InstalledIcons.Supports(name))
             .Where(name => !installedIcons.ContainsKey(name)).ToArray();
         if (missing.Length == 0) return;
-        var icons = await Task.Run(() => missing.ToDictionary(name => name, InstalledIcons.Load));
+        var icons = await Task.Run(() => missing.Where(InstalledIcons.Supports)
+            .ToDictionary(name => name, InstalledIcons.Load));
         foreach (var (name, icon) in icons)
             if (icon != null) installedIcons[name] = icon;
     }

@@ -7,7 +7,7 @@ namespace CfgBox;
 internal static class FileTransaction
 {
     // Staged is absent on deletion. Original is absent when creating a new file.
-    internal record Change(Config File, string? Staged, string? Original);
+    internal record Change(Config File, string? Staged, string? Original, string? ImportedHash = null);
 
     static string HashLocal(Config file)
     {
@@ -24,14 +24,14 @@ internal static class FileTransaction
         catch (UnauthorizedAccessException) { }
     }
 
-    internal static FileStream StageFile(Config file, List<Change> changes)
+    internal static FileStream StageFile(Config file, string importedHash, List<Change> changes)
     {
         var folder = Path.GetDirectoryName(file.Path)!;
         Directory.CreateDirectory(folder);
         var staged = Path.Combine(folder, Path.GetRandomFileName());
         var output = new FileStream(staged, FileMode.CreateNew, FileAccess.Write);
         // Register immediately so the caller also cleans up failed writes.
-        changes.Add(new Change(file, staged, File.Exists(file.Path) ? staged + ".old" : null));
+        changes.Add(new Change(file, staged, File.Exists(file.Path) ? staged + ".old" : null, importedHash));
         return output;
     }
 
@@ -88,17 +88,27 @@ internal static class FileTransaction
         else File.Replace(change.Staged, path, change.Original);
     }
 
-    static List<string> RollBack(List<Change> changes, int applied)
+    static void Undo(Change change)
+    {
+        var path = change.File.Path;
+        if (!DiscoveryPaths.PlainPath(path))
+            throw new IOException($"Путь изменился во время импорта: {path}");
+
+        bool replace = change.ImportedHash != null && File.Exists(path);
+        if (replace && !Same(HashLocal(change.File), change.ImportedHash!))
+            throw new IOException($"Файл изменился после импорта: {path}");
+
+        if (change.Original != null) File.Move(change.Original, path, overwrite: replace);
+        else if (replace) File.Delete(path);
+    }
+
+    internal static List<string> RollBack(List<Change> changes, int applied)
     {
         List<string> failures = [];
         for (int i = applied - 1; i >= 0; i--)
         {
             var change = changes[i];
-            try
-            {
-                if (change.Original == null) File.Delete(change.File.Path);
-                else File.Move(change.Original, change.File.Path, overwrite: change.Staged != null);
-            }
+            try { Undo(change); }
             catch (Exception) { failures.Add(change.File.Path); }
         }
         return failures;

@@ -11,6 +11,8 @@ public sealed class ApplicationViewModel : ObservableObject
     string activity = "";
     bool batch;
     int count;
+    internal int SelectedCount => count;
+    internal long SelectedBytes { get; private set; }
     public string Name { get; }
     public bool Incoming { get; }
     public bool Expanded { get; private set; }
@@ -50,7 +52,11 @@ public sealed class ApplicationViewModel : ObservableObject
             snapshot.Imported.Contains(f), snapshot.Selection.Contains((f.App, f.Key)))).ToList();
         Rows[^1].Last = Incoming;
         Available = Rows.Count(r => r.Available);
-        count = Rows.Count(r => r.Selected);
+        foreach (var row in Rows.Where(row => row.Selected))
+        {
+            count++;
+            SelectedBytes += row.File.Size;
+        }
         Size = DisplayFormat.Size(files.Sum(f => f.Size));
         var result = snapshot.Imported.Label(files);
         Result = !Incoming || result.Length == 0 ? "" : "✓  " + result;
@@ -67,15 +73,20 @@ public sealed class ApplicationViewModel : ObservableObject
     internal void Select(bool selected, bool notify = true)
     {
         batch = true;
-        foreach (var row in Rows) row.Selected = selected;
-        batch = false;
-        SelectionChanged(notify);
+        try { foreach (var row in Rows) row.Selected = selected; }
+        finally { batch = false; }
+        PublishSelection(notify);
     }
 
-    internal void SelectionChanged(bool notify = true)
+    internal void RowChanged(FileRowViewModel row)
     {
-        if (batch) return;
-        count = Rows.Count(r => r.Selected);
+        count += row.Selected ? 1 : -1;
+        SelectedBytes += row.Selected ? row.File.Size : -row.File.Size;
+        if (!batch) PublishSelection(true);
+    }
+
+    void PublishSelection(bool notify)
+    {
         Raise(nameof(All));
         Raise(nameof(Highlight));
         Raise(nameof(CountText));

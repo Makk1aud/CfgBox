@@ -29,7 +29,7 @@ public sealed class FileRowViewModel : ObservableObject
         get => selected;
         set
         {
-            if (Available && Set(ref selected, value)) Group.SelectionChanged();
+            if (Available && Set(ref selected, value)) Group.RowChanged(this);
         }
     }
 

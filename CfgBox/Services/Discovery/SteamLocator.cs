@@ -29,11 +29,11 @@ internal static class SteamLocator
     }
 
     internal static string? FindSteamFile(string relative) =>
-        SafeRelative(relative) ? FindLibraryPath(FindSteam(), Native(relative), File.Exists) : null;
+        SafeRelative(relative) ? FindLibraryPath(SteamLibraries(FindSteam()), Native(relative), File.Exists) : null;
 
-    internal static string? FindLibraryPath(string steam, string relative, Func<string, bool> exists)
+    internal static string? FindLibraryPath(IEnumerable<string> libraries, string relative, Func<string, bool> exists)
     {
-        foreach (var library in SteamLibraries(steam))
+        foreach (var library in libraries)
         {
             var candidate = Path.GetFullPath(Path.Combine(library, relative));
             if (PlainPath(candidate) && exists(candidate)) return candidate;

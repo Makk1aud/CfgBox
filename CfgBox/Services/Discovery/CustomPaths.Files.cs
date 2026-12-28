@@ -19,14 +19,17 @@ internal sealed partial class CustomPaths
     public void Add(IEnumerable<string> paths, string app)
     {
         var files = index.ReadForUpdate();
+        // Multiple keys can refer to the same file after an import. Build the reverse map once.
+        var byPath = files.ToLookup(pair => pair.Value, pair => pair.Key, StringComparer.OrdinalIgnoreCase);
+        var added = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         foreach (var input in paths)
         {
             var path = Path.GetFullPath(input);
+            if (!added.Add(path)) continue;
             if (!Allowed(path) || !File.Exists(path))
                 throw new IOException($"Недоступный файл — {path}");
             var key = CustomKey.File(app, KeyFor(path));
-            var previous = files.Where(pair => SamePath(pair.Value, path)).Select(pair => pair.Key).ToList();
-            foreach (var old in previous) files.Remove(old);
+            foreach (var old in byPath[path]) files.Remove(old);
             if (files.TryGetValue(key, out var saved) && !SamePath(path, saved))
                 throw new IOException($"Этот путь уже занят другим файлом — {saved}");
             files[key] = path;

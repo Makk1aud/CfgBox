@@ -61,7 +61,8 @@ public sealed partial class MainViewModel
     {
         if (catalog is not { } local || archive is not { } zip) return;
         var service = new ImportService(local, BackupDir);
-        var plan = await Task.Run(() => service.CreatePlan(zip, Files.Selected));
+        var selected = Files.Selected;
+        var plan = await Task.Run(() => service.CreatePlan(zip, selected));
         if (!Confirm(plan)) return;
         var backup = await Task.Run(() => service.Execute(plan, approveCustomFiles: true));
         var warning = await Task.Run(() => Remember(local, plan.CustomFiles));

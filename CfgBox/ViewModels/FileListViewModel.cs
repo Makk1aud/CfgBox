@@ -9,11 +9,13 @@ public sealed class FileListViewModel : ObservableObject
 {
     public List<ApplicationViewModel> Groups { get; private set; } = [];
     public List<object> Items { get; private set; } = [];
-    public List<Config> Selected { get; private set; } = [];
+    // Materialize a stable snapshot only when an operation needs the files.
+    public List<Config> Selected => Groups.SelectMany(group => group.Rows)
+        .Where(row => row.Selected).Select(row => row.File).ToList();
     public string Summary { get; private set; } = "";
     public string CountText { get; private set; } = "";
     public string SelectLabel { get; private set; } = "";
-    public bool HasSelection => Selected.Count > 0;
+    public bool HasSelection { get; private set; }
     public bool CanToggle => Groups.Any(g => g.Visible && g.Enabled);
     public RelayCommand ToggleAll { get; }
     public string Query { get; private set; } = "";
@@ -77,20 +79,19 @@ public sealed class FileListViewModel : ObservableObject
 
     internal void SelectionChanged()
     {
-        var selected = new List<Config>();
+        int count = 0;
         int hidden = 0;
+        long bytes = 0;
         selectNext = false;
         foreach (var group in Groups)
         {
-            if (group.Visible && group.Enabled && group.All != true) selectNext = true;
-            foreach (var row in group.Rows.Where(r => r.Selected))
-            {
-                selected.Add(row.File);
-                if (!group.Visible) hidden++;
-            }
+            count += group.SelectedCount;
+            bytes += group.SelectedBytes;
+            if (!group.Visible) hidden += group.SelectedCount;
+            else if (group.SelectedCount < group.Available) selectNext = true;
         }
-        Selected = selected;
-        Summary = $"Выбрано {selected.Count} из {total}    ·    {Size(selected.Sum(f => f.Size))}";
+        HasSelection = count > 0;
+        Summary = $"Выбрано {count} из {total}    ·    {Size(bytes)}";
         if (hidden > 0) Summary += $"    ·    Скрыто {hidden}";
         SelectLabel = !selectNext && CanToggle ? "Снять выбор" : Query.Length > 0 ? "Выбрать найденное" : "Выбрать всё";
         Raise(nameof(SelectLabel));

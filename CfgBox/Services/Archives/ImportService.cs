@@ -44,10 +44,11 @@ public sealed class ImportService(Catalog catalog, string backupDir)
     // Compatibility for callers that still confirm through Catalog.ApproveCustomFiles.
     internal string? ImportPreviouslyApproved(string zip, IReadOnlyList<Config> files)
     {
+        // Even a failed preview must consume the previous one-time approval.
+        var confirmation = catalog.TakeApproval();
         var plan = CreatePlan(zip, files);
         if (plan.CustomFiles.Count == 0) return Execute(plan);
 
-        var confirmation = catalog.TakeApproval();
         if (confirmation == null || plan.CustomFiles.Any(file => confirmation.Resolve(file) == null))
             throw new InvalidDataException("Подтвердите пути добавленных вручную файлов.");
         return Execute(plan, approveCustomFiles: true);
@@ -67,7 +68,7 @@ public sealed class ImportService(Catalog catalog, string backupDir)
 
     string? ApplyPlan(ImportPlan plan, Func<Config, Config?> resolve)
     {
-        var changes = new List<Change>();
+        var changes = new List<Change>(plan.Files.Count);
         try
         {
             StageImport(plan, resolve, changes);
@@ -90,7 +91,7 @@ public sealed class ImportService(Catalog catalog, string backupDir)
             CheckEntry(choice, item);
             var file = resolve(choice);
             CheckPath(choice, file);
-            return StageFile(catalog.ForBackup(file!), changes);
+            return StageFile(catalog.ForBackup(file!), item.Sha256, changes);
         });
         if (wanted.Count != 0) throw new InvalidDataException("Состав архива изменился.");
     }
