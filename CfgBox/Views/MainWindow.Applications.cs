@@ -1,3 +1,4 @@
+using System.Diagnostics.CodeAnalysis;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
@@ -13,10 +14,14 @@ public partial class MainWindow
         label.Foreground = Paint(status == "Запущено" ? "Primary" : "Warning");
     }
 
+    [MemberNotNullWhen(true, nameof(catalog))]
+    bool CanRefreshActivity =>
+        catalog is not null && activityLabels.Count > 0 &&
+        !checkingActivity && Shell.IsEnabled && WindowState != WindowState.Minimized;
+
     async Task RefreshActivity()
     {
-        if (checkingActivity || catalog == null || activityLabels.Count == 0 ||
-            WindowState == WindowState.Minimized || !Shell.IsEnabled) return;
+        if (!CanRefreshActivity) return;
         checkingActivity = true;
         try
         {
@@ -50,6 +55,11 @@ public partial class MainWindow
             RenderOptions.SetBitmapScalingMode(image, BitmapScalingMode.HighQuality);
             return new Border { Width = size, Height = size, Margin = new(8,0,10,0), Child = image };
         }
+        return FallbackIcon(name, size);
+    }
+
+    Border FallbackIcon(string name, double size)
+    {
         // An imported archive may refer to software that isn't installed yet.
         var shape = name switch
         {

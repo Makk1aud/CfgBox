@@ -1,3 +1,4 @@
+using System.Diagnostics.CodeAnalysis;
 using Microsoft.Win32;
 using System.IO;
 using System.Windows;
@@ -59,9 +60,12 @@ public partial class MainWindow
         }
     }
 
+    [MemberNotNullWhen(true, nameof(catalog))]
+    bool CanDeleteLocalSettings => source is null && !history && catalog is not null;
+
     async void DeleteSettings(string name, List<Config> files, bool single = false)
     {
-        if (source != null || history || catalog == null) return;
+        if (!CanDeleteLocalSettings) return;
         List<Config> preview;
         try
         {
@@ -72,14 +76,7 @@ public partial class MainWindow
             Prompt.Show(this, "Не удалось подготовить удаление", ex.Message);
             return;
         }
-        var message = preview.Count > files.Count
-            ? $"CfgBox сохранит в ZIP и удалит перечисленные файлы ({preview.Count}), включая копии .bak, из которых OBS может вернуть прежние настройки."
-            : single
-            ? "CfgBox сохранит копию в разделе «Резервные копии» и удалит только указанный файл."
-            : $"Будут удалены все перечисленные файлы ({files.Count}), даже если они не отмечены. Перед удалением CfgBox сохранит их в разделе «Резервные копии».";
-        if (!Prompt.Show(this, single ? $"Удалить конфиг {name}?" : $"Удалить все настройки {name}?",
-            message, single ? "Удалить конфиг" : "Удалить все настройки", destructive: true,
-            warning: catalog.RunningWarning(files), paths: preview.Select(f => f.Path))) return;
+        if (!ConfirmSettingsDeletion(name, files, preview, single, catalog)) return;
 
         await Run(async () =>
         {
@@ -97,32 +94,50 @@ public partial class MainWindow
         });
     }
 
+    bool ConfirmSettingsDeletion(string name, List<Config> files, List<Config> preview, bool single, Catalog local)
+    {
+        var message = preview.Count > files.Count
+            ? $"CfgBox сохранит в ZIP и удалит перечисленные файлы ({preview.Count}), включая копии .bak, из которых OBS может вернуть прежние настройки."
+            : single
+            ? "CfgBox сохранит копию в разделе «Резервные копии» и удалит только указанный файл."
+            : $"Будут удалены все перечисленные файлы ({files.Count}), даже если они не отмечены. Перед удалением CfgBox сохранит их в разделе «Резервные копии».";
+        return Prompt.Show(this, single ? $"Удалить конфиг {name}?" : $"Удалить все настройки {name}?",
+            message, single ? "Удалить конфиг" : "Удалить все настройки", destructive: true,
+            warning: local.RunningWarning(files), paths: preview.Select(f => f.Path));
+    }
+
     async void ActionClick(object sender, RoutedEventArgs e)
     {
         var files = Selected();
         if (files.Count == 0) return;
-        if (source == null)
+        if (source is null) await ExportSelection(files);
+        else await ImportSelection(source, files, catalog!);
+    }
+
+    async Task ExportSelection(List<Config> files)
+    {
+        var save = new SaveFileDialog { Filter = ZipFilter, FileName = $"CfgBox-{DateTime.Now:yyyy-MM-dd-HHmmss}.zip" };
+        if (save.ShowDialog(this) != true) return;
+        await Run(async () =>
         {
-            var save = new SaveFileDialog { Filter = ZipFilter, FileName = $"CfgBox-{DateTime.Now:yyyy-MM-dd-HHmmss}.zip" };
-            if (save.ShowDialog(this) != true) return;
-            await Run(async () =>
-            {
-                await Task.Run(() => Archive.Export(save.FileName, files));
-                Prompt.Show(this, "Архив сохранён", $"Файлов в архиве — {files.Count}.", paths: [save.FileName]);
-            });
-            return;
-        }
+            await Task.Run(() => Archive.Export(save.FileName, files));
+            Prompt.Show(this, "Архив сохранён", $"Файлов в архиве — {files.Count}.", paths: [save.FileName]);
+        });
+    }
+
+    async Task ImportSelection(string archivePath, List<Config> files, Catalog local)
+    {
         int replaced = files.Count(f => File.Exists(f.Path));
-        var running = catalog!.RunningWarning(files);
+        var running = local.RunningWarning(files);
         if (!Prompt.Show(this, "Импортировать настройки?",
             $"Заменить файлов — {replaced}. Создать новых — {files.Count - replaced}.\nИмпортируйте только доверенные архивы.",
             "Импортировать", warning: running)) return;
         await Run(async () =>
         {
             var offset = Scroll.VerticalOffset;
-            var backup = await Task.Run(() => Archive.Import(source, files, catalog!, BackupDir));
+            var backup = await Task.Run(() => Archive.Import(archivePath, files, local, BackupDir));
             imported.Record(files);
-            ShowFiles(catalog!, visibleFiles, source);
+            ShowFiles(local, visibleFiles, archivePath);
             Scroll.ScrollToVerticalOffset(offset);
             Prompt.Show(this, "Импорт завершён", $"Импортировано файлов — {files.Count}." +
                 (backup == null ? "" : "\nПредыдущие настройки доступны в разделе «Резервные копии»."),

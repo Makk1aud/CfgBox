@@ -30,6 +30,28 @@ public static class Prompt
         {
             Source = new Uri("/CfgBox;component/Styles/Theme.xaml", UriKind.Relative)
         };
+        var dialog = CreateWindow(owner, theme);
+        var layout = new DockPanel();
+        dialog.Content = layout;
+        var footer = CreateFooter(dialog, action, destructive);
+        DockPanel.SetDock(footer, Dock.Bottom);
+        layout.Children.Add(footer);
+
+        var body = CreateMessage(theme, title, message);
+        if (!string.IsNullOrWhiteSpace(warning))
+            body.Children.Add(CreateWarning(theme, warning, destructive));
+        if (paths is not null) AddPaths(body, theme, paths);
+        layout.Children.Add(new ScrollViewer
+        {
+            HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled,
+            VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
+            Content = body
+        });
+        return dialog;
+    }
+
+    private static Window CreateWindow(Window owner, ResourceDictionary theme)
+    {
         Brush Color(string key) => (Brush)theme[key];
         var work = SystemParameters.WorkArea;
         var dialog = new Window
@@ -50,9 +72,13 @@ public static class Prompt
         };
         if (new WindowInteropHelper(owner).Handle != IntPtr.Zero) dialog.Owner = owner;
         dialog.SourceInitialized += (_, _) => DarkTitleBar(dialog);
+        return dialog;
+    }
 
-        var layout = new DockPanel();
-        dialog.Content = layout;
+    private static Border CreateFooter(Window dialog, string? action, bool destructive)
+    {
+        var theme = dialog.Resources;
+        Brush Color(string key) => (Brush)theme[key];
         var footer = new Border
         {
             Background = Color("Panel"),
@@ -60,8 +86,6 @@ public static class Prompt
             BorderThickness = new Thickness(0, 1, 0, 0),
             Padding = new Thickness(24, 16, 24, 16)
         };
-        DockPanel.SetDock(footer, Dock.Bottom);
-        layout.Children.Add(footer);
         var buttons = new WrapPanel { HorizontalAlignment = HorizontalAlignment.Right };
         footer.Child = buttons;
         var close = new Button
@@ -86,14 +110,12 @@ public static class Prompt
             accept.Click += (_, _) => dialog.DialogResult = true;
             buttons.Children.Add(accept);
         }
+        return footer;
+    }
 
+    private static StackPanel CreateMessage(ResourceDictionary theme, string title, string message)
+    {
         var body = new StackPanel { Margin = new Thickness(24, 22, 24, 24) };
-        layout.Children.Add(new ScrollViewer
-        {
-            HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled,
-            VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
-            Content = body
-        });
         body.Children.Add(new TextBlock
         {
             Text = title,
@@ -106,54 +128,58 @@ public static class Prompt
         {
             Text = message,
             Margin = new Thickness(0, 10, 0, 0),
-            Foreground = Color("Muted"),
+            Foreground = (Brush)theme["Muted"],
             TextWrapping = TextWrapping.Wrap,
             LineHeight = 21
         });
-        if (!string.IsNullOrWhiteSpace(warning))
+        return body;
+    }
+
+    private static Border CreateWarning(ResourceDictionary theme, string warning, bool destructive)
+    {
+        Brush Color(string key) => (Brush)theme[key];
+        var accent = Color(destructive ? "Danger" : "Warning");
+        return new Border
         {
-            var accent = Color(destructive ? "Danger" : "Warning");
-            body.Children.Add(new Border
+            Margin = new Thickness(0, 16, 0, 0),
+            Padding = new Thickness(12, 10, 12, 10),
+            Background = Color("Raised"),
+            CornerRadius = new CornerRadius(6),
+            BorderThickness = new Thickness(3, 0, 0, 0),
+            BorderBrush = accent,
+            Child = new TextBlock
             {
-                Margin = new Thickness(0, 16, 0, 0),
-                Padding = new Thickness(12, 10, 12, 10),
-                Background = Color("Raised"),
-                CornerRadius = new CornerRadius(6),
-                BorderThickness = new Thickness(3, 0, 0, 0),
-                BorderBrush = accent,
+                Text = warning.Trim(), Foreground = accent, TextWrapping = TextWrapping.Wrap, LineHeight = 20
+            }
+        };
+    }
+
+    private static void AddPaths(StackPanel body, ResourceDictionary theme, IEnumerable<string> paths)
+    {
+        Brush Color(string key) => (Brush)theme[key];
+        var list = new StackPanel();
+        foreach (var path in paths)
+        {
+            list.Children.Add(new Border
+            {
+                BorderBrush = Color("Hairline"),
+                BorderThickness = new Thickness(0, list.Children.Count == 0 ? 0 : 1, 0, 0),
+                Padding = new Thickness(12, 9, 12, 9),
                 Child = new TextBlock
                 {
-                    Text = warning.Trim(), Foreground = accent, TextWrapping = TextWrapping.Wrap, LineHeight = 20
+                    Text = path, FontSize = 13, TextWrapping = TextWrapping.Wrap, LineHeight = 19
                 }
             });
         }
-        if (paths is not null)
-        {
-            var list = new StackPanel();
-            foreach (var path in paths)
+        if (list.Children.Count > 0)
+            body.Children.Add(new Border
             {
-                list.Children.Add(new Border
-                {
-                    BorderBrush = Color("Hairline"),
-                    BorderThickness = new Thickness(0, list.Children.Count == 0 ? 0 : 1, 0, 0),
-                    Padding = new Thickness(12, 9, 12, 9),
-                    Child = new TextBlock
-                    {
-                        Text = path, FontSize = 13, TextWrapping = TextWrapping.Wrap, LineHeight = 19
-                    }
-                });
-            }
-            if (list.Children.Count > 0)
-                body.Children.Add(new Border
-                {
-                    Background = Color("Panel"),
-                    BorderBrush = Color("Hairline"),
-                    BorderThickness = new Thickness(1),
-                    CornerRadius = new CornerRadius(8),
-                    Margin = new Thickness(0, 16, 0, 0),
-                    Child = list
-                });
-        }
-        return dialog;
+                Background = Color("Panel"),
+                BorderBrush = Color("Hairline"),
+                BorderThickness = new Thickness(1),
+                CornerRadius = new CornerRadius(8),
+                Margin = new Thickness(0, 16, 0, 0),
+                Child = list
+            });
     }
 }

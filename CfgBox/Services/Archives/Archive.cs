@@ -18,15 +18,33 @@ public static class Archive
     static string Hash(byte[] bytes) => Convert.ToHexString(SHA256.HashData(bytes));
     static bool Same(string a, string b) => string.Equals(a, b, StringComparison.OrdinalIgnoreCase);
 
+    static bool IsValidEntryName(string name)
+    {
+        if (string.IsNullOrWhiteSpace(name)) return false;
+        if (name.Length > 255) return false;
+        if (name.EndsWith('.') || name.EndsWith(' ')) return false;
+        return name.IndexOfAny(Path.GetInvalidFileNameChars()) < 0;
+    }
+
     static void CheckName(string name)
     {
-        if (string.IsNullOrWhiteSpace(name) || name.Length > 255 ||
-            name.EndsWith('.') || name.EndsWith(' ') ||
-            name.IndexOfAny(Path.GetInvalidFileNameChars()) >= 0)
+        if (!IsValidEntryName(name))
             throw new InvalidDataException("Недопустимое имя в архиве.");
     }
 
-    static void CheckManifest(Manifest? manifest)
+    static bool IsSha256(string? digest) =>
+        digest is { Length: 64 } && digest.All(char.IsAsciiHexDigit);
+
+    static void CheckItem(Item? item)
+    {
+        if (item?.Key is not { Length: <= 1024 } || !IsSha256(item.Sha256))
+            throw new InvalidDataException("Повреждено описание файла в архиве.");
+
+        CheckName(item.App);
+        foreach (var part in item.Key.Split('/')) CheckName(part);
+    }
+
+    static List<Item> CheckManifest(Manifest? manifest)
     {
         if (manifest is not { Version: 1, Files.Count: > 0 and <= CountLimit })
             throw new InvalidDataException("Нужен архив CfgBox версии 1 с файлами настроек.");
@@ -35,16 +53,15 @@ public static class Archive
         long total = 0;
         foreach (var item in manifest.Files)
         {
-            if (item is null || item.Key is null || item.Key.Length > 1024 ||
-                item.Sha256?.Length != 64 || !item.Sha256.All(char.IsAsciiHexDigit))
-                throw new InvalidDataException("Повреждено описание файла в архиве.");
-            CheckName(item.App);
-            foreach (var part in item.Key.Split('/')) CheckName(part);
+            CheckItem(item);
             if (!seen.Add(item.App + "/" + item.Key))
                 throw new InvalidDataException("В архиве есть дубликаты настроек.");
-            if (item.Size is < 0 or > FileLimit || (total += item.Size) > TotalLimit)
+            if (item.Size is < 0 or > FileLimit || item.Size > TotalLimit - total)
                 throw new InvalidDataException("Допустимо до 64 МиБ на файл и 512 МиБ на архив.");
+
+            total += item.Size;
         }
+        return manifest.Files;
     }
 
     // Never extract by ZIP path. Only the local catalog can supply a destination.
@@ -66,8 +83,7 @@ public static class Archive
         Manifest? manifest;
         try { manifest = JsonSerializer.Deserialize<Manifest>(ReadBytes(header, header.Length)); }
         catch (JsonException ex) { throw new InvalidDataException("Ошибка чтения манифеста.", ex); }
-        CheckManifest(manifest);
-        var files = manifest!.Files;
+        var files = CheckManifest(manifest);
         if (archive.Entries.Count != files.Count + 1)
             throw new InvalidDataException("Состав архива не соответствует манифесту.");
         for (int i = 0; i < files.Count; i++)
@@ -92,26 +108,23 @@ public static class Archive
         }
     }
 
-    // History needs only the index. Opening a backup still verifies every payload.
+    static Config DescribeItem(Item item, Catalog catalog)
+    {
+        var local = catalog.Resolve(item.App, item.Key);
+        return new Config(item.App, item.Key, local?.Label ?? item.Key, local?.Path ?? "", item.Size);
+    }
+
+    // Only fully verified previews carry the hash required for import.
     internal static List<Config> Describe(string zip, Catalog catalog)
     {
         using var archive = ZipFile.OpenRead(zip);
-        return ReadIndex(archive).Select(item =>
-        {
-            var local = catalog.Resolve(item.App, item.Key);
-            return new Config(item.App, item.Key, local?.Label ?? item.Key, local?.Path ?? "", item.Size);
-        }).ToList();
+        return ReadIndex(archive).Select(item => DescribeItem(item, catalog)).ToList();
     }
 
     public static List<Config> Read(string zip, Catalog catalog)
     {
         var result = new List<Config>();
-        Visit(zip, (item, _) =>
-        {
-            var local = catalog.Resolve(item.App, item.Key);
-            result.Add(new Config(item.App, item.Key, local?.Label ?? item.Key, local?.Path ?? "", item.Size)
-                { ArchiveHash = item.Sha256 });
-        });
+        Visit(zip, (item, _) => result.Add(DescribeItem(item, catalog) with { ArchiveHash = item.Sha256 }));
         return result;
     }
 
@@ -138,8 +151,7 @@ public static class Archive
     {
         if (files.Count is 0 or > CountLimit)
             throw new InvalidDataException($"Выберите от 1 до {CountLimit} файлов.");
-        var hashes = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
-        var manifest = new Manifest(1, []);
+        Dictionary<string, string> hashes;
         var target = Path.GetFullPath(zip);
         if (!Same(Path.GetExtension(target), ".zip"))
             throw new InvalidDataException("Сохраните архив с расширением .zip.");
@@ -150,26 +162,7 @@ public static class Archive
             using (var output = new FileStream(temp, FileMode.CreateNew, FileAccess.Write))
             {
                 created = true;
-                using (var archive = new ZipArchive(output, ZipArchiveMode.Create, true))
-                {
-                    long total = 0;
-                    foreach (var file in files)
-                    {
-                        if (Same(Path.GetFullPath(file.Path), target) || hashes.ContainsKey(file.Path))
-                            throw new InvalidDataException("Совпадение путей файлов.");
-                        var bytes = ReadLocal(file.Path);
-                        if ((total += bytes.Length) > TotalLimit)
-                            throw new InvalidDataException("Общий размер файлов превышает 512 МиБ.");
-                        var digest = Hash(bytes);
-                        hashes.Add(file.Path, digest);
-                        using var stream = archive.CreateEntry(EntryName(manifest.Files.Count)).Open();
-                        stream.Write(bytes);
-                        manifest.Files.Add(new Item(file.App, file.Key, bytes.Length, digest));
-                    }
-                    CheckManifest(manifest);
-                    using var header = archive.CreateEntry("manifest.json").Open();
-                    JsonSerializer.Serialize(header, manifest);
-                }
+                hashes = WriteArchive(output, target, files);
                 output.Flush(true);
             }
             Visit(temp, (_, _) => { });
@@ -180,6 +173,36 @@ public static class Archive
         finally { if (created) DeleteTemporary(temp); }
     }
 
+    static Dictionary<string, string> WriteArchive(Stream output, string target, IReadOnlyList<Config> files)
+    {
+        using var archive = new ZipArchive(output, ZipArchiveMode.Create, leaveOpen: true);
+        var hashes = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        var manifest = new Manifest(1, []);
+        long total = 0;
+        foreach (var file in files)
+        {
+            if (Same(Path.GetFullPath(file.Path), target) || hashes.ContainsKey(file.Path))
+                throw new InvalidDataException("Совпадение путей файлов.");
+
+            var bytes = ReadLocal(file.Path);
+            total += bytes.Length;
+            if (total > TotalLimit)
+                throw new InvalidDataException("Общий размер файлов превышает 512 МиБ.");
+
+            var digest = Hash(bytes);
+            hashes.Add(file.Path, digest);
+            using var stream = archive.CreateEntry(EntryName(manifest.Files.Count)).Open();
+            stream.Write(bytes);
+            manifest.Files.Add(new Item(file.App, file.Key, bytes.Length, digest));
+        }
+
+        CheckManifest(manifest);
+        using var header = archive.CreateEntry("manifest.json").Open();
+        JsonSerializer.Serialize(header, manifest);
+        return hashes;
+    }
+
+    // Staged is absent on deletion. Original is absent when creating a new file.
     record Change(Config File, string? Staged, string? Original);
 
     static string BackupPath(string directory)
@@ -215,54 +238,84 @@ public static class Archive
         var changes = files.Select(f => new Change(f, null,
             Path.Combine(Path.GetDirectoryName(f.Path)!, Path.GetRandomFileName()))).ToList();
         var backup = BackupPath(backupDir);
-        var hashes = Save(backup, files, false);
+        var hashes = Save(backup, files, overwrite: false);
         Apply(changes, hashes, backup);
         return backup;
     }
 
     public static string? Import(string zip, IReadOnlyList<Config> selected, Catalog catalog, string backupDir)
     {
-        var wanted = selected.ToDictionary(f => (f.App, f.Key));
-        if (wanted.Count == 0) throw new InvalidDataException("Выберите файлы для импорта.");
-        var paths = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         var changes = new List<Change>();
         try
         {
-            Visit(zip, (item, bytes) =>
-            {
-                if (!wanted.Remove((item.App, item.Key), out var choice)) return;
-                if (choice.ArchiveHash is null || !Same(choice.ArchiveHash, item.Sha256))
-                    throw new InvalidDataException("Содержимое архива изменилось. Откройте его снова.");
-                var file = catalog.Resolve(item.App, item.Key);
-                if (file is null || !Path.IsPathFullyQualified(file.Path) || !Same(file.Path, choice.Path)
-                    || Same(file.Path, Path.GetFullPath(zip)) || !paths.Add(file.Path))
-                    throw new InvalidDataException($"Нет однозначного пути для {item.Key}.");
-                var folder = Path.GetDirectoryName(file.Path)!;
-                Directory.CreateDirectory(folder);
-                var staged = Path.Combine(folder, Path.GetRandomFileName());
-                using var output = new FileStream(staged, FileMode.CreateNew, FileAccess.Write);
-                changes.Add(new Change(file, staged, File.Exists(file.Path) ? staged + ".old" : null));
-                output.Write(bytes);
-                output.Flush(true);
-            });
-            if (wanted.Count != 0) throw new InvalidDataException("Состав архива изменился.");
-
-            var existing = changes.Where(c => c.Original != null).Select(c => c.File).ToList();
-            string? backup = null;
-            Dictionary<string, string> hashes = [];
-            if (existing.Count > 0)
-            {
-                backup = BackupPath(backupDir);
-                hashes = Save(backup, existing, false);
-            }
-            Apply(changes, hashes, backup);
-            return backup;
+            StageImport(zip, selected, catalog, changes);
+            return ApplyWithBackup(changes, backupDir);
         }
         finally
         {
             foreach (var change in changes)
                 if (change.Staged != null) DeleteTemporary(change.Staged);
         }
+    }
+
+    static void StageImport(string zip, IReadOnlyList<Config> selected, Catalog catalog, List<Change> changes)
+    {
+        var wanted = selected.ToDictionary(f => (f.App, f.Key));
+        if (wanted.Count == 0) throw new InvalidDataException("Выберите файлы для импорта.");
+
+        var paths = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        Visit(zip, (item, bytes) =>
+        {
+            if (!wanted.Remove((item.App, item.Key), out var choice)) return;
+            if (choice.ArchiveHash is null || !Same(choice.ArchiveHash, item.Sha256))
+                throw new InvalidDataException("Содержимое архива изменилось. Откройте его снова.");
+
+            var file = ResolveDestination(catalog, choice, zip, paths);
+            StageFile(file, bytes, changes);
+        });
+        if (wanted.Count != 0) throw new InvalidDataException("Состав архива изменился.");
+    }
+
+    static bool MatchesSelectedPath(string resolved, string selected) =>
+        Path.IsPathFullyQualified(resolved) && Same(resolved, selected);
+
+    static Config ResolveDestination(Catalog catalog, Config choice, string zip, HashSet<string> paths)
+    {
+        var file = catalog.Resolve(choice.App, choice.Key);
+        var error = $"Нет однозначного пути для {choice.Key}.";
+        if (file is null || !MatchesSelectedPath(file.Path, choice.Path))
+            throw new InvalidDataException(error);
+
+        if (Same(file.Path, Path.GetFullPath(zip)) || !paths.Add(file.Path))
+            throw new InvalidDataException(error);
+
+        return file;
+    }
+
+    static void StageFile(Config file, byte[] bytes, List<Change> changes)
+    {
+        var folder = Path.GetDirectoryName(file.Path)!;
+        Directory.CreateDirectory(folder);
+        var staged = Path.Combine(folder, Path.GetRandomFileName());
+        using var output = new FileStream(staged, FileMode.CreateNew, FileAccess.Write);
+        // Register immediately so the caller also cleans up failed writes.
+        changes.Add(new Change(file, staged, File.Exists(file.Path) ? staged + ".old" : null));
+        output.Write(bytes);
+        output.Flush(true);
+    }
+
+    static string? ApplyWithBackup(List<Change> changes, string backupDir)
+    {
+        var existing = changes.Where(c => c.Original != null).Select(c => c.File).ToList();
+        string? backup = null;
+        Dictionary<string, string> hashes = [];
+        if (existing.Count > 0)
+        {
+            backup = BackupPath(backupDir);
+            hashes = Save(backup, existing, overwrite: false);
+        }
+        Apply(changes, hashes, backup);
+        return backup;
     }
 
     // Each replacement keeps a same-volume undo file until the whole batch succeeds.
@@ -273,37 +326,50 @@ public static class Archive
         {
             foreach (var change in changes)
             {
-                var path = change.File.Path;
-                if (change.Original == null)
-                    File.Move(change.Staged!, path);
-                else
-                {
-                    if (Hash(ReadLocal(path)) != hashes[path])
-                        throw new IOException($"Файл изменился во время импорта: {path}");
-                    if (change.Staged == null) File.Move(path, change.Original);
-                    else File.Replace(change.Staged, path, change.Original);
-                }
+                ApplyChange(change, hashes);
                 applied++;
             }
         }
         catch (Exception ex)
         {
-            List<string> failures = [];
-            for (int i = applied - 1; i >= 0; i--)
-            {
-                var change = changes[i];
-                try
-                {
-                    if (change.Original == null) File.Delete(change.File.Path);
-                    else File.Move(change.Original, change.File.Path, change.Staged != null);
-                }
-                catch (Exception) { failures.Add(change.File.Path); }
-            }
+            var failures = RollBack(changes, applied);
             if (failures.Count > 0)
                 throw new IOException($"Не удалось отменить изменения: {string.Join(", ", failures)}. Копия: {backup}", ex);
             throw;
         }
         foreach (var change in changes)
             if (change.Original != null) DeleteTemporary(change.Original);
+    }
+
+    static void ApplyChange(Change change, Dictionary<string, string> hashes)
+    {
+        var path = change.File.Path;
+        if (change.Original == null)
+        {
+            File.Move(change.Staged!, path);
+            return;
+        }
+
+        if (Hash(ReadLocal(path)) != hashes[path])
+            throw new IOException($"Файл изменился во время импорта: {path}");
+
+        if (change.Staged == null) File.Move(path, change.Original);
+        else File.Replace(change.Staged, path, change.Original);
+    }
+
+    static List<string> RollBack(List<Change> changes, int applied)
+    {
+        List<string> failures = [];
+        for (int i = applied - 1; i >= 0; i--)
+        {
+            var change = changes[i];
+            try
+            {
+                if (change.Original == null) File.Delete(change.File.Path);
+                else File.Move(change.Original, change.File.Path, overwrite: change.Staged != null);
+            }
+            catch (Exception) { failures.Add(change.File.Path); }
+        }
+        return failures;
     }
 }

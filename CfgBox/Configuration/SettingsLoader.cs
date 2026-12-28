@@ -37,42 +37,36 @@ internal static class SettingsLoader
     static PathSettings LoadPaths()
     {
         var settings = Read<PathSettings>("paths.json");
-        if (!Catalog.SafeRelative(settings.BackupDirectory) ||
-            !Catalog.SafeRelative(settings.Steam.Fallback) ||
-            !Catalog.SafeRelative(settings.Steam.Libraries) ||
-            settings.Steam.Registry.Any(r => r == null || string.IsNullOrWhiteSpace(r.Key)))
+        if (!HasValidPaths(settings))
             throw new InvalidDataException("Проверьте пути и ключи реестра в Config/paths.json.");
         return settings;
     }
 
+    static bool HasValidPaths(PathSettings settings)
+    {
+        var steam = settings.Steam;
+        return Catalog.SafeRelative(settings.BackupDirectory)
+            && Catalog.SafeRelative(steam.Fallback)
+            && Catalog.SafeRelative(steam.Libraries)
+            && steam.Registry.All(HasRegistryKey);
+    }
+
+    static bool HasRegistryKey(RegistryLocation? location) =>
+        !string.IsNullOrWhiteSpace(location?.Key);
+
     internal static Dictionary<string, AppDefinition> LoadApps(string? directory = null)
     {
-        var result = new Dictionary<string, AppDefinition>(StringComparer.OrdinalIgnoreCase);
+        var apps = new Dictionary<string, AppDefinition>(StringComparer.OrdinalIgnoreCase);
         var folder = directory ?? Path.Combine(Folder, "Apps");
         foreach (var path in Directory.EnumerateFiles(folder, "*.json").Order())
         {
             var app = ReadFile<AppDefinition>(path);
-            if (!Catalog.SafeRelative(app.Name) || app.Name.Contains('/') || app.Locations.Length == 0 ||
-                app.Processes.Any(string.IsNullOrWhiteSpace) || !result.TryAdd(app.Name, app))
-                throw new InvalidDataException($"Проверьте имя приложения, процессы и расположения в {path}.");
-
-            var keys = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-            foreach (var location in app.Locations)
-            {
-                if (location == null || location.Root is not ("Roaming" or "Steam" or "SteamLibrary") ||
-                    !(location.Root == "Steam" && location.Directory == "" || Catalog.SafeRelative(location.Directory)) ||
-                    location.Files.Length == 0)
-                    throw new InvalidDataException($"Недопустимый каталог в {path}.");
-
-                foreach (var rule in location.Files)
-                {
-                    if (rule == null || !FilePattern.Valid(rule) || !keys.Add(rule.Key) ||
-                        rule.Companion != null && !keys.Add(rule.Key + rule.Companion))
-                        throw new InvalidDataException($"Недопустимое или повторяющееся правило в {path} — {rule?.Key}.");
-                }
-            }
+            DefinitionValidator.Validate(app, path);
+            if (!apps.TryAdd(app.Name, app))
+                throw new InvalidDataException($"Приложение «{app.Name}» уже описано. Проверьте {path}.");
         }
-        if (result.Count == 0) throw new InvalidDataException($"В {folder} нет описаний приложений.");
-        return result;
+
+        if (apps.Count == 0) throw new InvalidDataException($"В {folder} нет описаний приложений.");
+        return apps;
     }
 }

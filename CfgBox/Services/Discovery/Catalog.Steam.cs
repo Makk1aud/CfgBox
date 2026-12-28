@@ -5,6 +5,12 @@ namespace CfgBox;
 
 public sealed partial class Catalog
 {
+    private static bool IsInstallationDirectory(string path)
+    {
+        if (!Path.IsPathFullyQualified(path)) return false;
+        return PlainPath(Path.GetFullPath(path)) && Directory.Exists(path);
+    }
+
     private static string FindSteam()
     {
         var settings = SettingsLoader.Paths.Steam;
@@ -12,8 +18,7 @@ public sealed partial class Catalog
         {
             try
             {
-                if (Registry.GetValue(key, name, null) is string path &&
-                    Path.IsPathFullyQualified(path) && PlainPath(Path.GetFullPath(path)) && Directory.Exists(path))
+                if (Registry.GetValue(key, name, null) is string path && IsInstallationDirectory(path))
                     return path;
             }
             catch (Exception ex) when (Unavailable(ex)) { }

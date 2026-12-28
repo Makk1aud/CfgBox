@@ -8,6 +8,7 @@ var cases = new (string Name, Action<TestFolder> Run)[]
     ("Scan allowed configs only", ScanningTests.Scan),
     ("Use custom JSON locations for scan and restore", ConfigurationTests.MoveRoot),
     ("Reject invalid and duplicate configuration rules", ConfigurationTests.RejectInvalidRules),
+    ("Reject case-insensitive collisions with companion files", ConfigurationTests.RejectCompanionCollision),
     ("Resolve existing archive keys with local definitions", ConfigurationTests.ExistingKeys),
     ("Find configured files in secondary Steam libraries", ConfigurationTests.Library),
     ("Accumulate import labels without counting a file twice", StatusTests.ImportLabels),

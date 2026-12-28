@@ -11,10 +11,15 @@ public sealed partial class Catalog
 
     static string Native(string path) => path.Replace('/', Path.DirectorySeparatorChar);
 
-    private static bool SafeName(string name) =>
-        name.Length is > 0 and <= 255 && name[^1] is not (' ' or '.') &&
-        name.IndexOfAny(Path.GetInvalidFileNameChars()) < 0 && !name.Contains('~') &&
-        !Regex.IsMatch(name, @"\A(?:CON|PRN|AUX|NUL|CONIN\$|CONOUT\$|(?:COM|LPT)[0-9¹²³]) *(\.|\z)",
+    private static bool SafeName(string name)
+    {
+        if (name.Length is 0 or > 255 || name[^1] is ' ' or '.') return false;
+        if (name.IndexOfAny(Path.GetInvalidFileNameChars()) >= 0 || name.Contains('~')) return false;
+        return !IsReservedDeviceName(name);
+    }
+
+    private static bool IsReservedDeviceName(string name) =>
+        Regex.IsMatch(name, @"\A(?:CON|PRN|AUX|NUL|CONIN\$|CONOUT\$|(?:COM|LPT)[0-9¹²³]) *(\.|\z)",
             RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
 
     private static bool Unavailable(Exception ex) =>

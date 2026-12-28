@@ -26,7 +26,8 @@ public partial class MainWindow
         Count.Text = $"{groups.Count} {Plural(groups.Count, "приложение", "приложения", "приложений")}   ·   {files.Count} {Plural(files.Count, "файл", "файла", "файлов")}";
         if (files.Count == 0) Empty(incoming ? "В архиве нет настроек." :
             $"Конфиги пока не найдены\n\nПоддерживаются {string.Join(", ", local.SupportedApps.Order())}. Запустите нужную программу, сохраните настройки и нажмите «Обновить».");
-        if (incoming && !sameView && groups.Count > 0)
+        bool openingArchive = incoming && !sameView && groups.Count > 0;
+        if (openingArchive)
         {
             var first = groups.FirstOrDefault(g => g.Any(f => !string.IsNullOrEmpty(f.Path))) ?? groups[0];
             expandedGroups.Add(first.Key);
@@ -51,6 +52,23 @@ public partial class MainWindow
 
         var details = new StackPanel { Visibility = expanded ? Visibility.Visible : Visibility.Collapsed };
         stack.Children.Add(details);
+        System.Windows.Automation.AutomationProperties.SetName(all, $"Все файлы — {name}");
+        var count = Text("", "Muted", 12);
+        header.Children.Add(GroupToggle(name, files, incoming, details, count));
+
+        var boxes = new List<CheckBox>();
+        foreach (var file in files)
+        {
+            var box = AddFileRow(details, file, incoming);
+            if (box != null) boxes.Add(box);
+        }
+        if (!incoming) AddDeleteAllButton(details, name, files);
+        BindGroupSelection(card, all, boxes, count, files.Count);
+    }
+
+    Button GroupToggle(string name, List<Config> files, bool incoming, StackPanel details, TextBlock count)
+    {
+        bool expanded = details.Visibility == Visibility.Visible;
         var title = new DockPanel();
         Dock(title, AppIcon(name), System.Windows.Controls.Dock.Left);
         var arrow = new System.Windows.Shapes.Path
@@ -62,9 +80,25 @@ public partial class MainWindow
         arrow.Margin = new(14,0,0,0);
         Dock(title, arrow, System.Windows.Controls.Dock.Right);
         Dock(title, Text(Size(files.Sum(f => f.Size)), "Muted", 12), System.Windows.Controls.Dock.Right);
-        var count = Text("", "Muted", 12);
         count.Margin = new(4,0,16,0);
         Dock(title, count, System.Windows.Controls.Dock.Right);
+        title.Children.Add(AppBadges(name, files, incoming));
+        var expand = new Button { Style = (Style)FindResource("LinkButton"), Content = title, HorizontalContentAlignment = HorizontalAlignment.Stretch,
+            Padding = new(0,10,4,10), ToolTip = "Показать или скрыть файлы" };
+        System.Windows.Automation.AutomationProperties.SetName(expand, $"Список файлов — {name}");
+        expand.Click += (_, _) =>
+        {
+            var show = details.Visibility != Visibility.Visible;
+            if (show) expandedGroups.Add(name);
+            else expandedGroups.Remove(name);
+            details.Visibility = show ? Visibility.Visible : Visibility.Collapsed;
+            arrow.RenderTransform = new RotateTransform(show ? 180 : 0);
+        };
+        return expand;
+    }
+
+    WrapPanel AppBadges(string name, List<Config> files, bool incoming)
+    {
         var heading = Text(name, "Ink", 15);
         heading.FontWeight = FontWeights.SemiBold;
         var badges = new WrapPanel { VerticalAlignment = VerticalAlignment.Center };
@@ -81,93 +115,96 @@ public partial class MainWindow
             done.Margin = new(0,0,8,0);
             badges.Children.Add(done);
         }
-        title.Children.Add(badges);
-        var expand = new Button { Style = (Style)FindResource("LinkButton"), Content = title, HorizontalContentAlignment = HorizontalAlignment.Stretch,
-            Padding = new(0,10,4,10), ToolTip = "Показать или скрыть файлы" };
-        System.Windows.Automation.AutomationProperties.SetName(expand, $"Список файлов — {name}");
-        System.Windows.Automation.AutomationProperties.SetName(all, $"Все файлы — {name}");
-        expand.Click += (_, _) =>
-        {
-            var show = details.Visibility != Visibility.Visible;
-            if (show) expandedGroups.Add(name);
-            else expandedGroups.Remove(name);
-            details.Visibility = show ? Visibility.Visible : Visibility.Collapsed;
-            arrow.RenderTransform = new RotateTransform(show ? 180 : 0);
-        };
-        header.Children.Add(expand);
+        return badges;
+    }
 
-        var boxes = new List<CheckBox>();
-        foreach (var file in files)
+    CheckBox? AddFileRow(StackPanel details, Config file, bool incoming)
+    {
+        bool available = !string.IsNullOrEmpty(file.Path);
+        var line = new DockPanel { Margin = new(35,0,7,0), ToolTip = available ? file.Path : "Проверьте установку игры и аккаунт Steam" };
+        var box = new CheckBox { IsEnabled = available, VerticalAlignment = VerticalAlignment.Center, Margin = new(0,0,6,0) };
+        System.Windows.Automation.AutomationProperties.SetName(box, file.Label);
+        Dock(line, box, System.Windows.Controls.Dock.Left);
+        bool exists = available && File.Exists(file.Path);
+        var (location, menu) = FileCommands(file, incoming, available, exists);
+        Dock(line, location, System.Windows.Controls.Dock.Right);
+        Dock(line, Text(Size(file.Size), "Muted", 12), System.Windows.Controls.Dock.Right);
+        if (incoming)
         {
-            bool available = !string.IsNullOrEmpty(file.Path);
-            var line = new DockPanel { Margin = new(35,0,7,0), ToolTip = available ? file.Path : "Проверьте установку игры и аккаунт Steam" };
-            var box = new CheckBox { IsEnabled = available, VerticalAlignment = VerticalAlignment.Center, Margin = new(0,0,6,0) };
-            System.Windows.Automation.AutomationProperties.SetName(box, file.Label);
-            Dock(line, box, System.Windows.Controls.Dock.Left);
-            bool exists = available && File.Exists(file.Path);
-            var location = new Button
-            {
-                Content = FolderIcon(), Style = (Style)FindResource("LinkButton"), Width = 44, Height = 44,
-                Padding = new(8,6,8,6), Margin = new(12,0,0,0), VerticalAlignment = VerticalAlignment.Center,
-                IsEnabled = available, Background = Brushes.Transparent,
-                ToolTip = !available ? "Путь недоступен" : exists ? "Показать файл в Проводнике" : "Открыть ближайшую существующую папку"
-            };
-            System.Windows.Automation.AutomationProperties.SetName(location, $"{location.ToolTip} — {file.Label}");
-            void Reveal(object sender, RoutedEventArgs e) => ShowInExplorer(file.Path);
-            location.Click += Reveal;
-            var reveal = new MenuItem
-            {
-                Header = available && !exists ? "Перейти к папке" : "Перейти к файлу",
-                Icon = FolderIcon(), IsEnabled = available, Style = (Style)FindResource("FileCommand")
-            };
-            reveal.Click += Reveal;
-            var menu = new ContextMenu { Style = (Style)FindResource("FileMenu"), Items = { reveal } };
-            if (!incoming && available)
-            {
-                var delete = DeleteCommand("Удалить конфиг");
-                delete.IsEnabled = exists;
-                delete.Click += (_, _) => DeleteSettings(name, [file], single: true);
-                menu.Items.Add(delete);
-            }
-            Dock(line, location, System.Windows.Controls.Dock.Right);
-            Dock(line, Text(Size(file.Size), "Muted", 12), System.Windows.Controls.Dock.Right);
-            if (incoming)
-            {
-                var state = imported.Contains(file) ? Text("✓  Импортировано", "Primary", 12) :
-                    Text(!available ? "Недоступно" : exists ? "Заменить" : "Новый файл", available ? "Muted" : "Warning", 12);
-                state.Margin = new(10,0,20,0);
-                Dock(line, state, System.Windows.Controls.Dock.Right);
-            }
-            var label = Text(file.Label, "Ink", 13);
-            label.TextWrapping = TextWrapping.Wrap;
-            label.TextTrimming = TextTrimming.None;
-            label.ToolTip = file.Label + "\n" + file.Path;
-            var toggle = new Button { Style = (Style)FindResource("LinkButton"), Content = label, HorizontalContentAlignment = HorizontalAlignment.Stretch,
-                Padding = new(0,11,0,11), IsEnabled = available };
-            toggle.Click += (_, _) => { box.IsChecked = box.IsChecked != true; UpdateSelection(); };
-            line.Children.Add(toggle);
-            details.Children.Add(new Border
-            {
-                BorderBrush = Paint("Divider"), BorderThickness = new(0,1,0,0), Child = line,
-                Background = Brushes.Transparent,
-                ContextMenu = menu
-            });
-            if (!available) continue;
-            boxes.Add(box);
-            rows.Add((box,file));
-            box.Click += (_, _) => UpdateSelection();
+            var state = ImportState(file, available, exists);
+            state.Margin = new(10,0,20,0);
+            Dock(line, state, System.Windows.Controls.Dock.Right);
         }
-        if (!incoming)
+        var label = Text(file.Label, "Ink", 13);
+        label.TextWrapping = TextWrapping.Wrap;
+        label.TextTrimming = TextTrimming.None;
+        label.ToolTip = file.Label + "\n" + file.Path;
+        var toggle = new Button { Style = (Style)FindResource("LinkButton"), Content = label, HorizontalContentAlignment = HorizontalAlignment.Stretch,
+            Padding = new(0,11,0,11), IsEnabled = available };
+        toggle.Click += (_, _) => { box.IsChecked = box.IsChecked != true; UpdateSelection(); };
+        line.Children.Add(toggle);
+        details.Children.Add(new Border
         {
-            var remove = new Button
-            {
-                Content = "Удалить все настройки", Foreground = Paint("Danger"), Style = (Style)FindResource("LinkButton"),
-                HorizontalAlignment = HorizontalAlignment.Right, Padding = new(12,7,12,7),
-                Margin = new(0,4,12,8), FontSize = 14, ToolTip = $"Удалить все найденные настройки {name}"
-            };
-            remove.Click += (_, _) => DeleteSettings(name, files);
-            details.Children.Add(remove);
+            BorderBrush = Paint("Divider"), BorderThickness = new(0,1,0,0), Child = line,
+            Background = Brushes.Transparent,
+            ContextMenu = menu
+        });
+        if (!available) return null;
+        rows.Add((box,file));
+        box.Click += (_, _) => UpdateSelection();
+        return box;
+    }
+
+    TextBlock ImportState(Config file, bool available, bool exists)
+    {
+        if (imported.Contains(file)) return Text("✓  Импортировано", "Primary", 12);
+        if (!available) return Text("Недоступно", "Warning", 12);
+        return Text(exists ? "Заменить" : "Новый файл", "Muted", 12);
+    }
+
+    (Button Location, ContextMenu Menu) FileCommands(Config file, bool incoming, bool available, bool exists)
+    {
+        var location = new Button
+        {
+            Content = FolderIcon(), Style = (Style)FindResource("LinkButton"), Width = 44, Height = 44,
+            Padding = new(8,6,8,6), Margin = new(12,0,0,0), VerticalAlignment = VerticalAlignment.Center,
+            IsEnabled = available, Background = Brushes.Transparent,
+            ToolTip = !available ? "Путь недоступен" : exists ? "Показать файл в Проводнике" : "Открыть ближайшую существующую папку"
+        };
+        System.Windows.Automation.AutomationProperties.SetName(location, $"{location.ToolTip} — {file.Label}");
+        void Reveal(object sender, RoutedEventArgs e) => ShowInExplorer(file.Path);
+        location.Click += Reveal;
+        var reveal = new MenuItem
+        {
+            Header = available && !exists ? "Перейти к папке" : "Перейти к файлу",
+            Icon = FolderIcon(), IsEnabled = available, Style = (Style)FindResource("FileCommand")
+        };
+        reveal.Click += Reveal;
+        var menu = new ContextMenu { Style = (Style)FindResource("FileMenu"), Items = { reveal } };
+        if (!incoming && available)
+        {
+            var delete = DeleteCommand("Удалить конфиг");
+            delete.IsEnabled = exists;
+            delete.Click += (_, _) => DeleteSettings(file.App, [file], single: true);
+            menu.Items.Add(delete);
         }
+        return (location, menu);
+    }
+
+    void AddDeleteAllButton(StackPanel details, string name, List<Config> files)
+    {
+        var remove = new Button
+        {
+            Content = "Удалить все настройки", Foreground = Paint("Danger"), Style = (Style)FindResource("LinkButton"),
+            HorizontalAlignment = HorizontalAlignment.Right, Padding = new(12,7,12,7),
+            Margin = new(0,4,12,8), FontSize = 14, ToolTip = $"Удалить все найденные настройки {name}"
+        };
+        remove.Click += (_, _) => DeleteSettings(name, files);
+        details.Children.Add(remove);
+    }
+
+    void BindGroupSelection(Border card, CheckBox all, List<CheckBox> boxes, TextBlock count, int total)
+    {
         all.IsEnabled = boxes.Count > 0;
         all.Click += (_, _) =>
         {
@@ -179,9 +216,9 @@ public partial class MainWindow
             int n = boxes.Count(b => b.IsChecked == true);
             all.IsChecked = n == 0 ? false : n == boxes.Count ? true : null;
             card.BorderBrush = Paint(n > 0 ? "SelectedBorder" : "Hairline");
-            count.Text = boxes.Count == 0 ? "Недоступно" : $"{n} из {files.Count}";
+            count.Text = boxes.Count == 0 ? "Недоступно" : $"{n} из {total}";
             count.Foreground = Paint(boxes.Count == 0 ? "Warning" : "Muted");
-            count.ToolTip = files.Count > boxes.Count ? $"Недоступно файлов — {files.Count - boxes.Count}" : null;
+            count.ToolTip = total > boxes.Count ? $"Недоступно файлов — {total - boxes.Count}" : null;
         });
     }
 
@@ -199,7 +236,8 @@ public partial class MainWindow
         foreach (var refresh in refreshGroups) refresh();
         var files = Selected();
         SelectAll.IsEnabled = rows.Count > 0;
-        SelectAll.Content = files.Count == rows.Count && rows.Count > 0 ? "Снять выбор" : "Выбрать всё";
+        bool allSelected = rows.Count > 0 && files.Count == rows.Count;
+        SelectAll.Content = allSelected ? "Снять выбор" : "Выбрать всё";
         ActionButton.IsEnabled = files.Count > 0;
         Summary.Text = $"Выбрано {files.Count} из {visibleFiles.Count}    ·    {Size(files.Sum(f => f.Size))}";
     }

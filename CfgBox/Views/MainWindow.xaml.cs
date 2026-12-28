@@ -47,10 +47,12 @@ public partial class MainWindow : Window
         }
     }
 
+    bool ViewingArchive => !history && source is not null;
+
     void SecondaryClick(object sender, RoutedEventArgs e)
     {
-        if (history || source == null) ScanOrRefresh();
-        else ImportClick(sender, e);
+        if (ViewingArchive) ImportClick(sender, e);
+        else ScanOrRefresh();
     }
 
     void ScanOrRefresh()

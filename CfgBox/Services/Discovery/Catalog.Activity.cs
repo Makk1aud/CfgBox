@@ -12,21 +12,9 @@ public sealed partial class Catalog
         {
             foreach (var name in definition.Processes)
             {
-                var processes = System.Diagnostics.Process.GetProcessesByName(name);
-                try
-                {
-                    if (processes.Length == 0) continue;
-                    if (string.IsNullOrEmpty(definition.WindowTitlePrefix)) return Activity.Running;
-                    // A JVM can belong to another application. Never inspect Java arguments.
-                    state = Activity.Uncertain;
-                    foreach (var process in processes)
-                        if (process.MainWindowTitle.StartsWith(definition.WindowTitlePrefix, StringComparison.OrdinalIgnoreCase))
-                            return Activity.Running;
-                }
-                finally
-                {
-                    foreach (var process in processes) process.Dispose();
-                }
+                var activity = CheckProcess(name, definition.WindowTitlePrefix);
+                if (activity == Activity.Running) return activity;
+                if (activity == Activity.Uncertain) state = activity;
             }
         }
         catch (Exception ex) when (ex is InvalidOperationException or System.ComponentModel.Win32Exception or UnauthorizedAccessException)
@@ -36,8 +24,30 @@ public sealed partial class Catalog
         return state;
     }
 
-    private Activity CurrentActivity(string app) => isRunning == null ? DetectActivity(app)
-        : isRunning(app) ? Activity.Running : Activity.Closed;
+    private static Activity CheckProcess(string name, string? titlePrefix)
+    {
+        var processes = System.Diagnostics.Process.GetProcessesByName(name);
+        try
+        {
+            if (processes.Length == 0) return Activity.Closed;
+            if (string.IsNullOrEmpty(titlePrefix)) return Activity.Running;
+
+            // A JVM can belong to another application. Never inspect Java arguments.
+            var matchingWindow = processes.Any(process =>
+                process.MainWindowTitle.StartsWith(titlePrefix, StringComparison.OrdinalIgnoreCase));
+            return matchingWindow ? Activity.Running : Activity.Uncertain;
+        }
+        finally
+        {
+            foreach (var process in processes) process.Dispose();
+        }
+    }
+
+    private Activity CurrentActivity(string app)
+    {
+        if (isRunning == null) return DetectActivity(app);
+        return isRunning(app) ? Activity.Running : Activity.Closed;
+    }
 
     public string ActivityLabel(string app) => CurrentActivity(app) switch
     {

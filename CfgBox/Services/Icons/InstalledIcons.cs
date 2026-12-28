@@ -22,29 +22,43 @@ public static class InstalledIcons
     public static BitmapSource? Load(string app)
     {
         var settings = Rules.Value;
-        if (settings?.Apps == null || !settings.Apps.TryGetValue(app, out var sources) || sources == null) return null;
+        if (settings?.Apps == null) return null;
+        var sources = settings.Apps.GetValueOrDefault(app);
+        if (sources == null) return null;
         foreach (var source in sources)
         {
             if (source == null || !Relative(source.Path)) continue;
-            var path = source.Path;
-            var icon = Try(() => source.Kind switch
-            {
-                "steam" when Exe(path) => Executable(Catalog.FindSteamFile(path)),
-                "installed" when Exe(path) => Installed(settings, path),
-                "registry" when Exe(path) && SoftwareKey(source.Key) =>
-                    Executable(RegistryPath(Registry.LocalMachine, source.Key!), path),
-                "shortcut" when path.EndsWith(".lnk", StringComparison.OrdinalIgnoreCase) &&
-                    Name(source.Target) && Exe(source.Target!) => StartMenu(path, source.Target!),
-                "assets" when Relative(source.Indexes) && Relative(source.Objects) &&
-                    source.Resources is { Length: > 0 } => GameIcon(source),
-                "store" when SoftwareKey(source.Key) && Name(source.Package) && Name(source.Publisher) &&
-                    Name(source.Value) && source.Resources is { Length: > 0 } => StoreLauncher(source),
-                _ => null
-            });
-            if (icon != null) return icon;
+            if (Try(() => LoadSource(settings, source)) is { } icon) return icon;
         }
         return null;
     }
+
+    private static BitmapSource? LoadSource(Settings settings, Source source)
+    {
+        var path = source.Path;
+        return source.Kind switch
+        {
+            "steam" when Exe(path) => Executable(Catalog.FindSteamFile(path)),
+            "installed" when Exe(path) => Installed(settings, path),
+            "registry" when Exe(path) && SoftwareKey(source.Key) =>
+                Executable(RegistryPath(Registry.LocalMachine, source.Key!), path),
+            "shortcut" when ValidShortcut(source) => StartMenu(path, source.Target!),
+            "assets" when ValidAssets(source) => GameIcon(source),
+            "store" when ValidPackage(source) => StoreLauncher(source),
+            _ => null
+        };
+    }
+
+    private static bool ValidShortcut(Source source) =>
+        source.Path.EndsWith(".lnk", StringComparison.OrdinalIgnoreCase) &&
+        Name(source.Target) && Exe(source.Target!);
+
+    private static bool ValidAssets(Source source) =>
+        Relative(source.Indexes) && Relative(source.Objects) && source.Resources is { Length: > 0 };
+
+    private static bool ValidPackage(Source source) =>
+        SoftwareKey(source.Key) && Name(source.Package) && Name(source.Publisher) &&
+        Name(source.Value) && source.Resources is { Length: > 0 };
 
     private static bool Name(string? part) => part is { Length: > 0 and <= 255 } &&
         part[^1] is not (' ' or '.') && part.IndexOfAny(Path.GetInvalidFileNameChars()) < 0;
@@ -107,26 +121,41 @@ public static class InstalledIcons
 
     private static BitmapSource? Installed(Settings settings, string relative)
     {
-        if (SoftwareKey(settings.AppPaths))
+        var registered = RegisteredIcon(settings.AppPaths, Path.GetFileName(relative));
+        if (registered != null) return registered;
+
+        if (Relative(settings.UserPrograms))
         {
-            var name = Path.GetFileName(relative);
-            foreach (var hive in new[] { Registry.CurrentUser, Registry.LocalMachine })
-            {
-                var target = RegistryPath(hive, settings.AppPaths + "/" + name);
-                if (string.Equals(Path.GetFileName(target), name, StringComparison.OrdinalIgnoreCase)
-                    && Executable(target) is { } icon) return icon;
-            }
+            var local = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
+            var icon = Executable(local, Path.Combine(settings.UserPrograms, relative));
+            if (icon != null) return icon;
         }
-        return (Relative(settings.UserPrograms) ? Executable(Environment.GetFolderPath(
-                Environment.SpecialFolder.LocalApplicationData), Path.Combine(settings.UserPrograms, relative)) : null)
-            ?? Executable(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles), relative)
+
+        return Executable(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles), relative)
             ?? Executable(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFilesX86), relative);
+    }
+
+    private static BitmapSource? RegisteredIcon(string key, string name)
+    {
+        if (!SoftwareKey(key)) return null;
+        foreach (var hive in new[] { Registry.CurrentUser, Registry.LocalMachine })
+        {
+            var target = RegistryPath(hive, key + "/" + name);
+            if (!string.Equals(Path.GetFileName(target), name, StringComparison.OrdinalIgnoreCase)) continue;
+            if (Executable(target) is { } icon) return icon;
+        }
+        return null;
+    }
+
+    private static bool IsLocalDrive(string path)
+    {
+        if (!Path.IsPathFullyQualified(path) || !char.IsAsciiLetter(path[0])) return false;
+        return new DriveInfo(path[..1]).DriveType is DriveType.Fixed or DriveType.Removable;
     }
 
     private static bool Local(string path)
     {
-        if (!Path.IsPathFullyQualified(path) || !char.IsAsciiLetter(path[0]) ||
-            new DriveInfo(path[..1]).DriveType is not (DriveType.Fixed or DriveType.Removable)) return false;
+        if (!IsLocalDrive(path)) return false;
         var full = Path.GetFullPath(path);
         var current = Path.GetPathRoot(full)!;
         foreach (var part in full[current.Length..].Split(Path.DirectorySeparatorChar, StringSplitOptions.RemoveEmptyEntries))
@@ -137,11 +166,13 @@ public static class InstalledIcons
         return true;
     }
 
+    private static bool IsLocalExecutable(string file) => Exe(file) && Local(file) && File.Exists(file);
+
     private static BitmapSource? Executable(string? root, string relative = "") => Try(() =>
     {
         if (string.IsNullOrWhiteSpace(root) || !Path.IsPathFullyQualified(root)) return null;
         var file = Path.GetFullPath(Path.Combine(root, relative));
-        if (!Exe(file) || !Local(file) || !File.Exists(file)) return null;
+        if (!IsLocalExecutable(file)) return null;
         if (PrivateExtractIconsW(file, 0, 64, 64, out var icon, IntPtr.Zero, 1, 0) != 1 || icon == IntPtr.Zero)
             return null;
         try
@@ -161,45 +192,63 @@ public static class InstalledIcons
         if (!Local(indexes.FullName) || !indexes.Exists) return null;
         foreach (var index in indexes.EnumerateFiles("*.json").OrderByDescending(f => f.LastWriteTimeUtc).Take(8))
         {
-            var image = Try(() =>
-            {
-                if (!Local(index.FullName)) return null;
-                using var stream = index.OpenRead();
-                if (stream.Length > 8 * 1024 * 1024) return null;
-                using var json = JsonDocument.Parse(stream);
-                if (!json.RootElement.TryGetProperty("objects", out var objects)) return null;
-                foreach (var resource in source.Resources!)
-                {
-                    if (!Relative(resource) || !resource.EndsWith(".png", StringComparison.OrdinalIgnoreCase) ||
-                        !objects.TryGetProperty(resource, out var item) ||
-                        !item.TryGetProperty("hash", out var property) ||
-                        property.GetString() is not { Length: 40 } hash || !hash.All(char.IsAsciiHexDigit)) continue;
-                    var png = Png(Path.Combine(assets, source.Objects!, hash[..2], hash));
-                    if (png != null) return png;
-                }
-                return null;
-            });
-            if (image != null) return image;
+            if (Try(() => ReadIndex(index, assets, source)) is { } image) return image;
         }
         return null;
+    }
+
+    private static BitmapSource? ReadIndex(FileInfo index, string assets, Source source)
+    {
+        if (!Local(index.FullName)) return null;
+        using var stream = index.OpenRead();
+        if (stream.Length > 8 * 1024 * 1024) return null;
+        using var json = JsonDocument.Parse(stream);
+        if (!json.RootElement.TryGetProperty("objects", out var objects)) return null;
+
+        foreach (var resource in source.Resources!)
+        {
+            var hash = IconHash(objects, resource);
+            if (hash == null) continue;
+            var file = Path.Combine(assets, source.Objects!, hash[..2], hash);
+            if (Png(file) is { } image) return image;
+        }
+        return null;
+    }
+
+    private static string? IconHash(JsonElement objects, string resource)
+    {
+        if (!Relative(resource) || !resource.EndsWith(".png", StringComparison.OrdinalIgnoreCase)) return null;
+        if (!objects.TryGetProperty(resource, out var item)) return null;
+        if (!item.TryGetProperty("hash", out var property)) return null;
+        var hash = property.GetString();
+        return hash is { Length: 40 } && hash.All(char.IsAsciiHexDigit) ? hash : null;
     }
 
     private static BitmapSource? StoreLauncher(Source source)
     {
         using var packages = Registry.CurrentUser.OpenSubKey(source.Key!.Replace('/', '\\'));
         if (packages == null) return null;
-        foreach (var id in packages.GetSubKeyNames().Where(n =>
-            n.StartsWith(source.Package + "_", StringComparison.OrdinalIgnoreCase) &&
-            n.EndsWith("_" + source.Publisher, StringComparison.OrdinalIgnoreCase)))
+        foreach (var id in packages.GetSubKeyNames())
         {
+            if (!MatchesPackage(id, source)) continue;
             using var package = packages.OpenSubKey(id);
             if (package?.GetValue(source.Value) is not string root || !Local(root)) continue;
             var assets = Path.Combine(root, source.Path);
-            if (!Local(assets) || !Directory.Exists(assets)) continue;
-            foreach (var prefix in source.Resources!.Where(Name))
-                foreach (var file in Directory.EnumerateFiles(assets, prefix + "*.png"))
-                    if (Png(file) is { } icon) return icon;
+            if (FindLogo(assets, source.Resources!) is { } icon) return icon;
         }
+        return null;
+    }
+
+    private static bool MatchesPackage(string id, Source source) =>
+        id.StartsWith(source.Package + "_", StringComparison.OrdinalIgnoreCase) &&
+        id.EndsWith("_" + source.Publisher, StringComparison.OrdinalIgnoreCase);
+
+    private static BitmapSource? FindLogo(string assets, string[] prefixes)
+    {
+        if (!Local(assets) || !Directory.Exists(assets)) return null;
+        foreach (var prefix in prefixes.Where(Name))
+        foreach (var file in Directory.EnumerateFiles(assets, prefix + "*.png"))
+            if (Png(file) is { } icon) return icon;
         return null;
     }
 

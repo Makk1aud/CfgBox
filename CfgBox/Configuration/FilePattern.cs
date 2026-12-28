@@ -22,20 +22,38 @@ internal sealed class FilePattern
 
     internal static bool Valid(ConfigRule rule)
     {
-        if (string.IsNullOrWhiteSpace(rule.Label) || !Catalog.SafeRelative(rule.Key) || rule.Key.Length > 512)
-            return false;
-        if (rule.Companion != null &&
-            (!rule.Companion.StartsWith('.') || rule.Companion.Contains('/') ||
-             !Catalog.SafeRelative(rule.Key + rule.Companion) || string.IsNullOrWhiteSpace(rule.CompanionLabel)))
-            return false;
+        if (string.IsNullOrWhiteSpace(rule.Label)) return false;
+        if (!IsValidKey(rule.Key)) return false;
+        if (!IsValidCompanion(rule)) return false;
 
         var parts = rule.Key.Split('/');
-        foreach (var part in parts[..^1])
-            if (part is not ("{profile}" or "{account}") && part.IndexOfAny(['{','}']) >= 0)
-                return false;
-        var fixedPart = parts[^1].Replace("{number}", "").Replace("{name}", "");
-        return fixedPart.Length > 0 && fixedPart.IndexOfAny(['{','}']) < 0;
+        return parts[..^1].All(IsFolderPattern) && IsFileNamePattern(parts[^1]);
     }
+
+    static bool IsValidKey(string key) => Catalog.SafeRelative(key) && key.Length <= 512;
+
+    static bool IsValidCompanion(ConfigRule rule)
+    {
+        var suffix = rule.Companion;
+        if (suffix == null) return true;
+        if (string.IsNullOrWhiteSpace(rule.CompanionLabel)) return false;
+        if (!suffix.StartsWith('.') || suffix.Contains('/')) return false;
+        return Catalog.SafeRelative(rule.Key + suffix);
+    }
+
+    static bool IsFolderPattern(string part) =>
+        part is "{profile}" or "{account}" || HasNoBraces(part);
+
+    static bool IsFileNamePattern(string file)
+    {
+        var literal = file.Replace("{number}", "").Replace("{name}", "");
+        return literal.Length > 0 && HasNoBraces(literal);
+    }
+
+    static bool HasNoBraces(string value) => value.IndexOfAny(['{', '}']) < 0;
+
+    static bool IsAccountId(string value) =>
+        value.Length is > 0 and <= 10 && value.All(char.IsAsciiDigit) && uint.TryParse(value, out _);
 
     internal bool Matches(int index, string part)
     {
@@ -43,7 +61,7 @@ internal sealed class FilePattern
         return Parts[index] switch
         {
             "{profile}" => true,
-            "{account}" => part.Length is > 0 and <= 10 && part.All(char.IsAsciiDigit) && uint.TryParse(part, out _),
+            "{account}" => IsAccountId(part),
             var literal => literal == part
         };
     }

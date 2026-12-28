@@ -21,27 +21,36 @@ public sealed partial class Catalog
         roaming = Path.GetFullPath(roaming);
         steam = Path.GetFullPath(steam);
         foreach (var app in apps.Values)
+            mappings[app.Name] = BuildMappings(app, roaming, steam);
+    }
+
+    private static List<Mapping> BuildMappings(AppDefinition app, string roaming, string steam)
+    {
+        var rules = new List<Mapping>();
+        foreach (var location in app.Locations)
         {
-            var rules = mappings[app.Name] = [];
-            foreach (var location in app.Locations)
+            var root = ResolveRoot(location, roaming, steam);
+            if (root == null) continue;
+            foreach (var rule in location.Files)
             {
-                var relative = Native(location.Directory);
-                string? root = location.Root switch
-                {
-                    "Roaming" => Path.Combine(roaming, relative),
-                    "Steam" => Path.Combine(steam, relative),
-                    "SteamLibrary" => FindLibraryPath(steam, relative, Directory.Exists),
-                    _ => null
-                };
-                if (root == null) continue;
-                foreach (var rule in location.Files)
-                {
-                    rules.Add(new(root, rule, new FilePattern(rule.Key)));
-                    if (rule.Companion != null)
-                        rules.Add(new(root, rule, new FilePattern(rule.Key + rule.Companion), true));
-                }
+                rules.Add(new(root, rule, new FilePattern(rule.Key)));
+                if (rule.Companion != null)
+                    rules.Add(new(root, rule, new FilePattern(rule.Key + rule.Companion), Companion: true));
             }
         }
+        return rules;
+    }
+
+    private static string? ResolveRoot(ConfigLocation location, string roaming, string steam)
+    {
+        var relative = Native(location.Directory);
+        return location.Root switch
+        {
+            "Roaming" => Path.Combine(roaming, relative),
+            "Steam" => Path.Combine(steam, relative),
+            "SteamLibrary" => FindLibraryPath(steam, relative, Directory.Exists),
+            _ => null
+        };
     }
 
     public List<Config> Scan()
@@ -85,30 +94,53 @@ public sealed partial class Catalog
     Config? Resolve(string app, string key, out Mapping? matched)
     {
         matched = null;
-        if (string.IsNullOrEmpty(app) || string.IsNullOrEmpty(key) || key.Length > 512 ||
-            !mappings.TryGetValue(app, out var rules) || !SafeRelative(key)) return null;
-        var parts = key.Split('/');
-        foreach (var rule in rules)
-        {
-            var pattern = rule.Pattern;
-            if (pattern.Parts.Length != parts.Length ||
-                !parts.Select((part, i) => pattern.Matches(i, part)).All(ok => ok)) continue;
+        if (string.IsNullOrEmpty(app) || !mappings.TryGetValue(app, out var rules)) return null;
+        if (key is not { Length: > 0 and <= 512 } || !SafeRelative(key)) return null;
 
-            var path = rule.Root;
-            var label = rule.Companion ? rule.Rule.CompanionLabel! : rule.Rule.Label;
-            for (int i = 0; i < parts.Length; i++)
-            {
-                path = Path.Combine(path, parts[i]);
-                var token = pattern.Parts[i];
-                if (token == "{account}" && (!PlainPath(path) || !Directory.Exists(path))) return null;
-                if (token is "{account}" or "{profile}") label = label.Replace(token, parts[i]);
-            }
-            if (!PlainPath(path) || Directory.Exists(path)) return null;
-            matched = rule;
-            return new Config(app, key, $"{label} · {parts[^1]}", path, 0);
-        }
-        return null;
+        var parts = key.Split('/');
+        var mapping = rules.FirstOrDefault(rule => MatchesKey(rule.Pattern, parts));
+        if (mapping == null) return null;
+
+        var path = ResolveFilePath(mapping, parts);
+        if (path == null) return null;
+        matched = mapping;
+        return new Config(app, key, FormatLabel(mapping, parts), path, 0);
     }
+
+    private static bool MatchesKey(FilePattern pattern, string[] parts)
+    {
+        if (pattern.Parts.Length != parts.Length) return false;
+        for (int i = 0; i < parts.Length; i++)
+            if (!pattern.Matches(i, parts[i])) return false;
+        return true;
+    }
+
+    private static string? ResolveFilePath(Mapping mapping, string[] parts)
+    {
+        var path = mapping.Root;
+        for (int i = 0; i < parts.Length; i++)
+        {
+            path = Path.Combine(path, parts[i]);
+            if (mapping.Pattern.Parts[i] != "{account}") continue;
+            // Never create a Steam account directory from an archive.
+            if (!PlainPath(path) || !Directory.Exists(path)) return null;
+        }
+        return PlainPath(path) && !Directory.Exists(path) ? path : null;
+    }
+
+    private static string FormatLabel(Mapping mapping, string[] parts)
+    {
+        var label = mapping.Companion ? mapping.Rule.CompanionLabel! : mapping.Rule.Label;
+        for (int i = 0; i < parts.Length; i++)
+        {
+            var token = mapping.Pattern.Parts[i];
+            if (token is "{account}" or "{profile}") label = label.Replace(token, parts[i]);
+        }
+        return $"{label} · {parts[^1]}";
+    }
+
+    private static bool IsCompanionOf(Mapping? companion, Mapping original) =>
+        companion is { Companion: true } && companion.Rule == original.Rule;
 
     internal List<Config> DeletionFiles(IReadOnlyList<Config> files)
     {
@@ -118,7 +150,7 @@ public sealed partial class Catalog
             Resolve(file.App, file.Key, out var match);
             if (match is not { Companion: false, Rule.Companion: { } suffix }) continue;
             var backup = Resolve(file.App, file.Key + suffix, out var companion);
-            if (backup == null || companion?.Companion != true || companion.Rule != match.Rule)
+            if (backup == null || !IsCompanionOf(companion, match))
                 throw new IOException($"Не удалось проверить резервный файл для {file.Label}.");
             var info = new FileInfo(backup.Path);
             if (info.Exists) result.Add(backup with { Size = info.Length });

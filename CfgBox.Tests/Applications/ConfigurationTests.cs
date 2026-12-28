@@ -54,6 +54,17 @@ internal static class ConfigurationTests
         Reject(() => Load(t, "src"));
     }
 
+    public static void RejectCompanionCollision(TestFolder t)
+    {
+        const string rules = """
+            { "key": "prefs.ini", "label": "Preferences", "companion": ".bak", "companionLabel": "Backup" },
+            { "key": "PREFS.ini.bak", "label": "Duplicate" }
+            """;
+        var definition = Definition.Replace("""{ "key": "prefs.ini", "label": "Параметры" }""", rules);
+        t.Write("src", "definitions/demo.json", definition);
+        Reject(() => Load(t, "src"));
+    }
+
     public static void ExistingKeys(TestFolder t)
     {
         var catalog = t.Pc("dst");
