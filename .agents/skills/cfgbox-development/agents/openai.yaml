@@ -1,0 +1,4 @@
+interface:
+  display_name: "CfgBox Development"
+  short_description: "Разработка и проверка CfgBox на WPF и .NET"
+  default_prompt: "Используй $cfgbox-development для изменений в CfgBox с проверкой тестов и сохранением поведения интерфейса."
