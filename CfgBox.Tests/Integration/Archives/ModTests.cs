@@ -1,9 +1,10 @@
 using CfgBox.Tests.Infrastructure;
 using static CfgBox.Tests.Infrastructure.Assertions;
 
-namespace CfgBox.Tests.Archives;
+namespace CfgBox.Tests.Integration.Archives;
 
-internal static class ModTests
+[Trait("Category", "Integration")]
+public sealed class ModTests
 {
     const string Definition = """
         {
@@ -17,8 +18,10 @@ internal static class ModTests
         }
         """;
 
-    public static void LargeMod(TestFolder t)
+    [Fact]
+    public void LargeMod()
     {
+        using var t = new TestFolder();
         const string relative = "Roaming/TestMods/pak01_dir.vpk";
         const long size = 64L * 1024 * 1024 + 1;
         t.Write("src", "definitions/deadlock.json", Definition);
@@ -39,16 +42,16 @@ internal static class ModTests
         t.Write("dst", relative, "old");
         var dst = Load("dst");
         var files = Archive.Read(t.Zip, dst);
-        Check(files.Single().Size == size, "Incorrect mod size");
+        Assert.True(files.Single().Size == size, "Incorrect mod size");
         var backup = Archive.Import(t.Zip, files, dst, t.Backups);
         using (var input = File.OpenRead(t.At("dst", relative)))
         {
-            Check(input.Length == size && input.ReadByte() == 's', "Invalid mod contents");
+            Assert.True(input.Length == size && input.ReadByte() == 's', "Invalid mod contents");
             input.Position = size - 1;
-            Check(input.ReadByte() == 42, "Mod was truncated");
+            Assert.True(input.ReadByte() == 42, "Mod was truncated");
         }
         var modBackup = Archive.Import(backup!, Archive.Read(backup!, dst), dst, t.Backups);
-        Check(t.Read(relative) == "old", "Old mod was not restored");
-        Check(Archive.Read(modBackup!, dst).Single().Size == size, "Missing large mod backup");
+        Assert.True(t.Read(relative) == "old", "Old mod was not restored");
+        Assert.True(Archive.Read(modBackup!, dst).Single().Size == size, "Missing large mod backup");
     }
 }

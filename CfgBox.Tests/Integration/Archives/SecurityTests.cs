@@ -2,12 +2,15 @@ using System.IO.Compression;
 using CfgBox.Tests.Infrastructure;
 using static CfgBox.Tests.Infrastructure.Assertions;
 
-namespace CfgBox.Tests.Archives;
+namespace CfgBox.Tests.Integration.Archives;
 
-internal static class SecurityTests
+[Trait("Category", "Integration")]
+public sealed class SecurityTests
 {
-    public static void Corrupted(TestFolder t)
+    [Fact]
+    public void Corrupted()
     {
+        using var t = new TestFolder();
         var dst = t.PreparePair();
         var files = Archive.Read(t.Zip, dst);
         using (var zip = ZipFile.Open(t.Zip, ZipArchiveMode.Update))
@@ -18,8 +21,10 @@ internal static class SecurityTests
         t.CheckOriginals();
     }
 
-    public static void Swapped(TestFolder t)
+    [Fact]
+    public void Swapped()
     {
+        using var t = new TestFolder();
         var dst = t.PreparePair();
         var files = Archive.Read(t.Zip, dst);
         t.Write("src", TestFolder.Settings, "bad settings");
@@ -29,8 +34,10 @@ internal static class SecurityTests
         t.CheckOriginals();
     }
 
-    public static void Traversal(TestFolder t)
+    [Fact]
+    public void Traversal()
     {
+        using var t = new TestFolder();
         var dst = t.PreparePair();
         using (var zip = ZipFile.Open(t.Zip, ZipArchiveMode.Update))
         {

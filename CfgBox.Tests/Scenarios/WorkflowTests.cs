@@ -1,9 +1,9 @@
 using CfgBox.Tests.Infrastructure;
-using static CfgBox.Tests.Infrastructure.Assertions;
 
-namespace CfgBox.Tests.Applications;
+namespace CfgBox.Tests.Scenarios;
 
-internal static class WorkflowTests
+[Trait("Category", "Scenarios")]
+public sealed class WorkflowTests
 {
     sealed class Dialogs(TestFolder folder) : IUserInteraction
     {
@@ -23,8 +23,10 @@ internal static class WorkflowTests
         }
     }
 
-    public static async Task RoundTripAsync(TestFolder t)
+    [Fact]
+    public async Task RoundTripAsync()
     {
+        using var t = new TestFolder();
         var dialogs = new Dialogs(t);
         MainViewModel Window(string machine) => new(dialogs, () => t.Pc(machine),
             (_, _) => Task.CompletedTask, () => t.Backups);
@@ -36,37 +38,39 @@ internal static class WorkflowTests
         await RunAsync(source, source.Scan);
         source.Files.ToggleAll.Execute(null);
         await RunAsync(source, source.Transfer);
-        Check(File.Exists(t.Zip), "Export command failed");
+        Assert.True(File.Exists(t.Zip), "Export command failed");
 
         var target = Window("dst");
         await RunAsync(target, target.Open);
-        Check(target.IsImport && target.Files.Groups.Single().Expanded, "Import did not expand");
+        Assert.True(target.IsImport && target.Files.Groups.Single().Expanded, "Import did not expand");
         target.Files.Groups.Single().Rows.Single(row => row.Exists).Toggle.Execute(null);
         dialogs.Accept = false;
         await RunAsync(target, target.Transfer);
-        Check(t.Read(TestFolder.Settings) == "old" && target.Files.HasSelection, "Cancellation lost state");
+        Assert.True(t.Read(TestFolder.Settings) == "old" && target.Files.HasSelection, "Cancellation lost state");
         dialogs.Accept = true;
         await RunAsync(target, target.Transfer);
-        Check(t.Read(TestFolder.Settings) == "source", string.Join(" / ", dialogs.Messages));
-        Check(!File.Exists(t.At("dst", TestFolder.Bindings)), "Imported unchecked file");
-        Check(target.Files.Groups.Single().Rows.Count(row => row.Imported) == 1, "Missing status");
+        Assert.True(t.Read(TestFolder.Settings) == "source", string.Join(" / ", dialogs.Messages));
+        Assert.True(!File.Exists(t.At("dst", TestFolder.Bindings)), "Imported unchecked file");
+        Assert.True(target.Files.Groups.Single().Rows.Count(row => row.Imported) == 1, "Missing status");
         await RunAsync(target, target.Backups);
-        Check(target.IsHistory && target.VisibleItems.Count() == 1, "No backup card");
+        Assert.True(target.IsHistory && target.VisibleItems.Count() == 1, "No backup card");
         target.Query = "PUBG";
-        Check(!target.VisibleItems.Any(), "History filter ignored");
+        Assert.True(!target.VisibleItems.Any(), "History filter ignored");
         target.Query = "VS Code";
         var card = (BackupCardViewModel)target.VisibleItems.Single();
         card.Toggle.Execute(null);
-        Check(card.IsExpanded, "Backup did not expand");
+        Assert.True(card.IsExpanded, "Backup did not expand");
         await RunAsync(target, card.Restore);
-        Check(target.IsImport && target.Query == "", "Restore kept stale search");
+        Assert.True(target.IsImport && target.Query == "", "Restore kept stale search");
         target.Files.ToggleAll.Execute(null);
         await RunAsync(target, target.Transfer);
-        Check(t.Read(TestFolder.Settings) == "old", "Restore failed");
+        Assert.True(t.Read(TestFolder.Settings) == "old", "Restore failed");
     }
 
-    public static async Task HistoryFailureAsync(TestFolder t)
+    [Fact]
+    public async Task HistoryFailureAsync()
     {
+        using var t = new TestFolder();
         t.Write("src", TestFolder.Settings, "source");
         var dialogs = new Dialogs(t);
         var model = new MainViewModel(dialogs, () => t.Pc("src"), (_, _) => Task.CompletedTask,
@@ -74,14 +78,14 @@ internal static class WorkflowTests
         await RunAsync(model, model.Scan);
         await RunAsync(model, model.Files.ToggleAll);
         await RunAsync(model, model.Backups);
-        Check(model.IsExport && model.Files.HasSelection, "Load error changed the current page");
-        Check(dialogs.Messages.Single().Contains("Backup storage unavailable"), "Missing failure notification");
+        Assert.True(model.IsExport && model.Files.HasSelection, "Load error changed the current page");
+        Assert.True(dialogs.Messages.Single().Contains("Backup storage unavailable"), "Missing failure notification");
     }
 
     static async Task RunAsync(MainViewModel model, RelayCommand command)
     {
-        Check(command.CanExecute(null), "Disabled command");
+        Assert.True(command.CanExecute(null), "Disabled command");
         await command.ExecuteAsync(null).WaitAsync(TimeSpan.FromSeconds(15));
-        Check(model.Ready, "Command did not return to idle");
+        Assert.True(model.Ready, "Command did not return to idle");
     }
 }

@@ -1,29 +1,34 @@
 using CfgBox.Tests.Infrastructure;
 using static CfgBox.Tests.Infrastructure.Assertions;
 
-namespace CfgBox.Tests.Archives;
+namespace CfgBox.Tests.Integration.Archives;
 
-internal static class ImportPlanTests
+[Trait("Category", "Integration")]
+public sealed class ImportPlanTests
 {
-    public static void Snapshot(TestFolder t)
+    [Fact]
+    public void Snapshot()
     {
+        using var t = new TestFolder();
         var dst = t.PreparePair();
         var service = new ImportService(dst, t.Backups);
         var selected = Archive.Read(t.Zip, dst).Where(f => f.Key == "settings.json").ToList();
         var plan = service.CreatePlan(t.Zip, selected);
         selected.Clear();
-        Check(plan.Files.Count == 1 && plan.CustomFiles.Count == 0 && plan.ReplacementCount == 1,
+        Assert.True(plan.Files.Count == 1 && plan.CustomFiles.Count == 0 && plan.ReplacementCount == 1,
             "The plan retained mutable selection state");
         t.CheckOriginals();
-        Check(!Directory.Exists(t.Backups), "Preview created a backup");
+        Assert.True(!Directory.Exists(t.Backups), "Preview created a backup");
         var backup = service.Execute(plan);
-        Check(File.Exists(backup) && t.Read(TestFolder.Settings) == "new settings" &&
+        Assert.True(File.Exists(backup) && t.Read(TestFolder.Settings) == "new settings" &&
             t.Read(TestFolder.Bindings) == "old bindings", "Unexpected import result");
         Reject(() => service.Execute(plan));
     }
 
-    public static void Approval(TestFolder t)
+    [Fact]
+    public void Approval()
     {
+        using var t = new TestFolder();
         const string extra = "Documents/Tool/prefs.ini";
         t.Write("src", extra, "manual");
         t.Pc("src").AddCustomFiles([t.At("src", extra)]);
@@ -32,17 +37,19 @@ internal static class ImportPlanTests
         var service = new ImportService(dst, t.Backups);
         var files = Archive.Read(t.Zip, dst);
         var plan = service.CreatePlan(t.Zip, files);
-        Check(plan.CustomFiles.Single().Path == t.At("dst", extra), "Missing manual destination");
+        Assert.True(plan.CustomFiles.Single().Path == t.At("dst", extra), "Missing manual destination");
         dst.ApproveCustomFiles(files);
         Reject(() => service.Execute(plan));
-        Check(!File.Exists(t.At("dst", extra)), "Legacy approval leaked into a different operation");
+        Assert.True(!File.Exists(t.At("dst", extra)), "Legacy approval leaked into a different operation");
         service.Execute(plan, approveCustomFiles: true);
-        Check(t.Read(extra) == "manual", "Explicit approval failed");
+        Assert.True(t.Read(extra) == "manual", "Explicit approval failed");
         Reject(() => service.Execute(service.CreatePlan(t.Zip, files)));
     }
 
-    public static void InvalidSelection(TestFolder t)
+    [Fact]
+    public void InvalidSelection()
     {
+        using var t = new TestFolder();
         var dst = t.PreparePair();
         var service = new ImportService(dst, t.Backups);
         var file = Archive.Read(t.Zip, dst).First();
@@ -53,16 +60,18 @@ internal static class ImportPlanTests
         t.CheckOriginals();
     }
 
-    public static void ChangedDestination(TestFolder t)
+    [Fact]
+    public void ChangedDestination()
     {
+        using var t = new TestFolder();
         t.Write("src", TestFolder.Settings, "source");
         t.Export();
         var dst = t.Pc("dst");
         var service = new ImportService(dst, t.Backups);
         var plan = service.CreatePlan(t.Zip, Archive.Read(t.Zip, dst));
-        Check(plan.ReplacementCount == 0, "Incorrect replacement count");
+        Assert.True(plan.ReplacementCount == 0, "Incorrect replacement count");
         t.Write("dst", TestFolder.Settings, "created during confirmation");
         Reject(() => service.Execute(plan));
-        Check(t.Read(TestFolder.Settings) == "created during confirmation", "Unconfirmed overwrite");
+        Assert.True(t.Read(TestFolder.Settings) == "created during confirmation", "Unconfirmed overwrite");
     }
 }

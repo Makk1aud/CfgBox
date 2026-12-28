@@ -1,11 +1,12 @@
 using CfgBox.Tests.Infrastructure;
-using static CfgBox.Tests.Infrastructure.Assertions;
 
-namespace CfgBox.Tests.Applications;
+namespace CfgBox.Tests.Integration.Discovery;
 
-internal static class CatalogReviewTests
+[Trait("Category", "Integration")]
+public sealed class CatalogReviewTests
 {
-    public static void Search(TestFolder _)
+    [Fact]
+    public void Search()
     {
         (string App, string Query)[] samples = [
             ("JetBrains Rider", "  RIDer "),
@@ -17,12 +18,14 @@ internal static class CatalogReviewTests
             ("OBS Studio", "   ")
         ];
         foreach (var (app, query) in samples)
-            Check(Catalog.MatchesSearch(app, query), $"Didn't find {app} via {query}");
-        Check(!Catalog.MatchesSearch("PUBG", "кс2"), "Unrelated app matched");
+            Assert.True(Catalog.MatchesSearch(app, query), $"Didn't find {app} via {query}");
+        Assert.True(!Catalog.MatchesSearch("PUBG", "кс2"), "Unrelated app matched");
     }
 
-    public static void Transfer(TestFolder t)
+    [Fact]
+    public void Transfer()
     {
+        using var t = new TestFolder();
         string[] paths = [
             "Roaming/obs-studio/themes/Dark.obt",
             "Roaming/discordcanary/settings.json",
@@ -48,8 +51,8 @@ internal static class CatalogReviewTests
         Directory.CreateDirectory(t.At("dst", "Steam/userdata/456"));
         var dst = t.Pc("dst");
         var files = Archive.Read(t.Zip, dst);
-        Check(files.Count == paths.Length, $"Unexpected scan count {files.Count}");
+        Assert.True(files.Count == paths.Length, $"Unexpected scan count {files.Count}");
         Archive.Import(t.Zip, files, dst, t.Backups);
-        foreach (var path in paths) Check(t.Read(path) == path, $"Missing {path}");
+        foreach (var path in paths) Assert.True(t.Read(path) == path, $"Missing {path}");
     }
 }

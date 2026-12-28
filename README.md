@@ -129,8 +129,16 @@ ImportService формирует одноразовый ImportPlan перед п
 
 ```powershell
 dotnet build CfgBox.slnx -c Release -m:1
-dotnet run --project CfgBox.Tests/CfgBox.Tests.csproj -c Release
+dotnet test CfgBox.Tests -c Release --no-build
 dotnet publish CfgBox/CfgBox.csproj -c Release -o publish/CfgBox
 ```
 
-Тесты работают на временных файлах и не меняют пользовательские настройки.
+Тесты запускаются через xUnit. Для проверки взаимодействия с диалогами и процессами используется Moq. Интеграционные и сценарные проверки создают отдельные временные каталоги и не меняют пользовательские настройки.
+
+Для запуска отдельной группы после сборки используйте фильтр категории.
+
+```powershell
+dotnet test CfgBox.Tests -c Release --no-build --filter Category=Unit
+dotnet test CfgBox.Tests -c Release --no-build --filter Category=Integration
+dotnet test CfgBox.Tests -c Release --no-build --filter Category=Scenarios
+```

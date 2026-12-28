@@ -1,9 +1,10 @@
 using CfgBox.Tests.Infrastructure;
 using static CfgBox.Tests.Infrastructure.Assertions;
 
-namespace CfgBox.Tests.Applications;
+namespace CfgBox.Tests.Integration.Discovery;
 
-internal static class ConfigurationTests
+[Trait("Category", "Integration")]
+public sealed class ConfigurationTests
 {
     const string Definition = """
         {
@@ -20,25 +21,29 @@ internal static class ConfigurationTests
     static Catalog Load(TestFolder t, string pc) => new(t.At(pc, "Roaming"), t.At(pc, "Steam"),
         _ => false, t.At(pc, "definitions"));
 
-    public static void MoveRoot(TestFolder t)
+    [Fact]
+    public void MoveRoot()
     {
+        using var t = new TestFolder();
         t.Write("src", "definitions/demo.json", Definition);
         t.Write("src", "Roaming/Demo/User/prefs.ini", "custom settings");
         t.Write("src", "Roaming/Demo/User/private.ini", "private");
         var source = Load(t, "src").Scan().Single();
-        Check(source.App == "Demo" && source.Key == "prefs.ini", "Custom mapping ignored");
+        Assert.True(source.App == "Demo" && source.Key == "prefs.ini", "Custom mapping ignored");
         Archive.Export(t.Zip, [source]);
 
         t.Write("dst", "definitions/demo.json", Definition.Replace("Demo/User", "Other/Profile"));
         var dst = Load(t, "dst");
         var files = Archive.Read(t.Zip, dst);
         Archive.Import(t.Zip, files, dst, t.Backups);
-        Check(t.Read("Roaming/Other/Profile/prefs.ini") == "custom settings", "Did not use destination rule");
-        Check(!File.Exists(t.At("dst", "Roaming/Demo/User/prefs.ini")), "Used source mapping");
+        Assert.True(t.Read("Roaming/Other/Profile/prefs.ini") == "custom settings", "Did not use destination rule");
+        Assert.True(!File.Exists(t.At("dst", "Roaming/Demo/User/prefs.ini")), "Used source mapping");
     }
 
-    public static void RejectInvalidRules(TestFolder t)
+    [Fact]
+    public void RejectInvalidRules()
     {
+        using var t = new TestFolder();
         foreach (var invalid in new[] { "../Outside", "C:/Outside", "Bad:stream", "NUL", "//server/share" })
         {
             t.Write("src", "definitions/demo.json", Definition.Replace("Demo/User", invalid));
@@ -54,8 +59,10 @@ internal static class ConfigurationTests
         Reject(() => Load(t, "src"));
     }
 
-    public static void RejectCompanionCollision(TestFolder t)
+    [Fact]
+    public void RejectCompanionCollision()
     {
+        using var t = new TestFolder();
         const string rules = """
             { "key": "prefs.ini", "label": "Preferences", "companion": ".bak", "companionLabel": "Backup" },
             { "key": "PREFS.ini.bak", "label": "Duplicate" }
@@ -65,8 +72,10 @@ internal static class ConfigurationTests
         Reject(() => Load(t, "src"));
     }
 
-    public static void ExistingKeys(TestFolder t)
+    [Fact]
+    public void ExistingKeys()
     {
+        using var t = new TestFolder();
         var catalog = t.Pc("dst");
         Directory.CreateDirectory(t.At("dst", "Steam/userdata/456"));
         var cases = new (string App, string Key, string Root)[]
@@ -78,18 +87,20 @@ internal static class ConfigurationTests
             ("Visual Studio Code", "settings.json", "Roaming/Code/User")
         };
         foreach (var (app, key, root) in cases)
-            Check(catalog.Resolve(app, key)?.Path == t.At("dst", root + "/" + key), $"Old key failed: {key}");
-        Check(catalog.Resolve("OBS Studio", "basic/profiles/Test/service.json") == null, "Matched private file");
-        Check(catalog.Resolve("Counter-Strike 2", "userdata/456/730/local/cfg/cs2_user_keys_x_slot0.vcfg") == null,
+            Assert.True(catalog.Resolve(app, key)?.Path == t.At("dst", root + "/" + key), $"Old key failed: {key}");
+        Assert.True(catalog.Resolve("OBS Studio", "basic/profiles/Test/service.json") == null, "Matched private file");
+        Assert.True(catalog.Resolve("Counter-Strike 2", "userdata/456/730/local/cfg/cs2_user_keys_x_slot0.vcfg") == null,
             "Matched invalid slot");
     }
 
-    public static void Library(TestFolder t)
+    [Fact]
+    public void Library()
     {
+        using var t = new TestFolder();
         var library = t.At("src", "Library").Replace(@"\", @"\\");
         t.Write("src", "Steam/steamapps/libraryfolders.vdf", $"\"path\" \"{library}\"");
         const string file = "Library/steamapps/common/Counter-Strike Global Offensive/game/csgo/cfg/autoexec.cfg";
         t.Write("src", file, "bind");
-        Check(t.Pc("src").Scan().Single().Path == t.At("src", file), "Secondary library not found");
+        Assert.True(t.Pc("src").Scan().Single().Path == t.At("src", file), "Secondary library not found");
     }
 }

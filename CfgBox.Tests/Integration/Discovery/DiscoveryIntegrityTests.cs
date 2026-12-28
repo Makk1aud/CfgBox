@@ -1,12 +1,15 @@
 using CfgBox.Tests.Infrastructure;
 using static CfgBox.Tests.Infrastructure.Assertions;
 
-namespace CfgBox.Tests.Applications;
+namespace CfgBox.Tests.Integration.Discovery;
 
-internal static class DiscoveryIntegrityTests
+[Trait("Category", "Integration")]
+public sealed class DiscoveryIntegrityTests
 {
-    public static void Batch(TestFolder t)
+    [Fact]
+    public void Batch()
     {
+        using var t = new TestFolder();
         var catalog = t.Pc("src");
         var paths = Enumerable.Range(0, 100).Select(i => $"Documents/Batch/{i}.ini").ToList();
         foreach (var path in paths) t.Write("src", path, "custom");
@@ -15,13 +18,15 @@ internal static class DiscoveryIntegrityTests
         catalog.AddCustomFiles(full.Concat(full), "OBS Studio");
         var reopened = t.Pc("src");
         var files = reopened.Scan();
-        Check(files.Count == paths.Count && files.All(f => f.App == "OBS Studio"), "Batch reassign failed");
+        Assert.True(files.Count == paths.Count && files.All(f => f.App == "OBS Studio"), "Batch reassign failed");
         foreach (var file in files) reopened.ForgetCustomFile(file.Key);
-        Check(reopened.Scan().Count == 0, "Duplicate entry survived removal");
+        Assert.True(reopened.Scan().Count == 0, "Duplicate entry survived removal");
     }
 
-    public static void InvalidWatch(TestFolder t)
+    [Fact]
+    public void InvalidWatch()
     {
+        using var t = new TestFolder();
         const string index = "Local/CfgBox/custom-files.json";
         t.Write("src", TestFolder.Settings, "settings");
         t.Write("src", "Documents/demo/test.cfg", "custom");
@@ -31,15 +36,17 @@ internal static class DiscoveryIntegrityTests
         {
             var json = System.Text.Json.JsonSerializer.Serialize(new Dictionary<string, string> { [bad] = root });
             t.Write("src", index, json);
-            Check(catalog.Scan().Single().Path == t.At("src", TestFolder.Settings), "Lost built-in config");
-            Check(catalog.ScanWarning != null, "Ignored corrupt index");
+            Assert.True(catalog.Scan().Single().Path == t.At("src", TestFolder.Settings), "Lost built-in config");
+            Assert.True(catalog.ScanWarning != null, "Ignored corrupt index");
             Reject(() => catalog.AddCustomFolder(root));
-            Check(File.ReadAllText(t.At("src", index)) == json, "Overwrote invalid index");
+            Assert.True(File.ReadAllText(t.At("src", index)) == json, "Overwrote invalid index");
         }
     }
 
-    public static void ConflictingRules(TestFolder t)
+    [Fact]
+    public void ConflictingRules()
     {
+        using var t = new TestFolder();
         const string definition = """
             {"name":"Demo","processes":[],"locations":[{"root":"Local","directory":"Demo",
             "files":[{"key":"sample.cfg","label":"Test"}]}]}

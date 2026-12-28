@@ -1,9 +1,10 @@
 using CfgBox.Tests.Infrastructure;
 using static CfgBox.Tests.Infrastructure.Assertions;
 
-namespace CfgBox.Tests.Applications;
+namespace CfgBox.Tests.Integration.Discovery;
 
-internal static class CustomFileTests
+[Trait("Category", "Integration")]
+public sealed class CustomFileTests
 {
     const string Settings = "Roaming/MyTool/options.ini";
 
@@ -12,24 +13,28 @@ internal static class CustomFileTests
         foreach (var path in paths) t.Write("src", path, "source " + path);
         t.Pc("src").AddCustomFiles(paths.Select(path => t.At("src", path)));
         var files = t.Pc("src").Scan().Where(f => f.App == Catalog.CustomApp).ToList();
-        Check(files.Count == paths.Length, "Custom files missing after reopening catalog");
+        Assert.True(files.Count == paths.Length, "Custom files missing after reopening catalog");
         Archive.Export(t.Zip, files);
     }
 
-    public static void Forget(TestFolder t)
+    [Fact]
+    public void Forget()
     {
+        using var t = new TestFolder();
         const string other = "Documents/MyTool/keys.cfg";
         Export(t, Settings, other);
         var src = t.Pc("src");
         var selection = src.Scan().Single(f => f.Path == t.At("src", Settings));
         src.ForgetCustomFile(selection.Key);
         var remaining = t.Pc("src").Scan().Single(f => f.App == Catalog.CustomApp);
-        Check(remaining.Path == t.At("src", other), "Removed the wrong custom entry");
-        Check(File.ReadAllText(selection.Path) == "source " + Settings, "Forgetting modified the source");
+        Assert.True(remaining.Path == t.At("src", other), "Removed the wrong custom entry");
+        Assert.True(File.ReadAllText(selection.Path) == "source " + Settings, "Forgetting modified the source");
     }
 
-    public static void Transfer(TestFolder t)
+    [Fact]
+    public void Transfer()
     {
+        using var t = new TestFolder();
         string[] paths = [Settings, "Local/MyTool/layout.json", "Documents/Мои игры/Профиль/keys.cfg"];
         Export(t, paths);
         var dst = t.Pc("dst");
@@ -37,59 +42,65 @@ internal static class CustomFileTests
         foreach (var name in paths)
         {
             var path = t.At("dst", name);
-            Check(files.Any(f => f.Path == path), $"No proposed destination for {name}");
-            Check(!Directory.Exists(Path.GetDirectoryName(path)), "Preview created a directory");
+            Assert.True(files.Any(f => f.Path == path), $"No proposed destination for {name}");
+            Assert.True(!Directory.Exists(Path.GetDirectoryName(path)), "Preview created a directory");
         }
         dst.ApproveCustomFiles(files);
         var backup = Archive.Import(t.Zip, files, dst, t.Backups);
-        Check(backup == null, "First import backed up missing files");
-        foreach (var name in paths) Check(t.Read(name) == "source " + name, $"Wrong content for {name}");
+        Assert.True(backup == null, "First import backed up missing files");
+        foreach (var name in paths) Assert.True(t.Read(name) == "source " + name, $"Wrong content for {name}");
     }
 
-    public static void ApprovalAndRestore(TestFolder t)
+    [Fact]
+    public void ApprovalAndRestore()
     {
+        using var t = new TestFolder();
         Export(t, Settings);
         t.Write("dst", Settings, "original");
         var dst = t.Pc("dst");
         var files = Archive.Read(t.Zip, dst);
         Reject(() => Archive.Import(t.Zip, files, dst, t.Backups));
-        Check(t.Read(Settings) == "original" && !Directory.Exists(t.Backups), "Write before approval");
+        Assert.True(t.Read(Settings) == "original" && !Directory.Exists(t.Backups), "Write before approval");
 
         dst.ApproveCustomFiles(files);
         var backup = Archive.Import(t.Zip, files, dst, t.Backups);
-        Check(File.Exists(backup) && t.Read(Settings) == "source " + Settings, "Missing backup or replacement");
+        Assert.True(File.Exists(backup) && t.Read(Settings) == "source " + Settings, "Missing backup or replacement");
         var saved = Archive.Read(backup!, dst);
-        Check(saved.Single().Path == t.At("dst", Settings), "Wrong backup destination");
+        Assert.True(saved.Single().Path == t.At("dst", Settings), "Wrong backup destination");
         dst.ApproveCustomFiles(saved);
         Archive.Import(backup!, saved, dst, t.Backups);
-        Check(t.Read(Settings) == "original", "Custom backup did not restore original content");
+        Assert.True(t.Read(Settings) == "original", "Custom backup did not restore original content");
     }
 
-    public static void ManualFolder(TestFolder t)
+    [Fact]
+    public void ManualFolder()
     {
+        using var t = new TestFolder();
         const string external = "Other/Tool/options.ini";
         Export(t, external);
         var dst = t.Pc("dst");
         var file = Archive.Read(t.Zip, dst).Single();
-        Check(string.IsNullOrEmpty(file.Path), "External path was resolved automatically");
+        Assert.True(string.IsNullOrEmpty(file.Path), "External path was resolved automatically");
         Reject(() => Archive.Import(t.Zip, [file], dst, t.Backups));
         var folder = Directory.CreateDirectory(t.At("dst", "Chosen")).FullName;
         var chosen = dst.ChooseFolder(file, folder);
-        Check(chosen.Path == Path.Combine(folder, "options.ini"), "Incorrect manual destination");
+        Assert.True(chosen.Path == Path.Combine(folder, "options.ini"), "Incorrect manual destination");
         Reject(() => Archive.Import(t.Zip, [chosen], dst, t.Backups));
-        Check(!File.Exists(chosen.Path), "Choosing a folder implicitly approved the import");
+        Assert.True(!File.Exists(chosen.Path), "Choosing a folder implicitly approved the import");
         dst.ApproveCustomFiles([chosen]);
         Archive.Import(t.Zip, [chosen], dst, t.Backups);
         dst.RememberImports([chosen]);
         var reopened = t.Pc("dst");
-        Check(Archive.Read(t.Zip, reopened).Single().Path == chosen.Path, "Forgot manual destination");
-        Check(reopened.Scan().Single().Path == chosen.Path, "Imported file missing from next export");
-        Check(t.Read("Chosen/options.ini") == "source " + external, "Manual destination ignored");
-        Check(!File.Exists(t.At("dst", external)), "File written to original relative location");
+        Assert.True(Archive.Read(t.Zip, reopened).Single().Path == chosen.Path, "Forgot manual destination");
+        Assert.True(reopened.Scan().Single().Path == chosen.Path, "Imported file missing from next export");
+        Assert.True(t.Read("Chosen/options.ini") == "source " + external, "Manual destination ignored");
+        Assert.True(!File.Exists(t.At("dst", external)), "File written to original relative location");
     }
 
-    public static void SteamLibrary(TestFolder t)
+    [Fact]
+    public void SteamLibrary()
     {
+        using var t = new TestFolder();
         const string relative = "steamapps/common/TestGame/cfg/extra.cfg";
         var library = t.At("dst", "OtherLibrary").Replace(@"\", @"\\");
         t.Write("dst", "Steam/steamapps/libraryfolders.vdf", $"\"path\" \"{library}\"");
@@ -97,14 +108,16 @@ internal static class CustomFileTests
         Export(t, "Steam/" + relative);
         var dst = t.Pc("dst");
         var files = Archive.Read(t.Zip, dst);
-        Check(files.Single().Path == t.At("dst", "OtherLibrary/" + relative), "Wrong Steam library");
+        Assert.True(files.Single().Path == t.At("dst", "OtherLibrary/" + relative), "Wrong Steam library");
         dst.ApproveCustomFiles(files);
         Archive.Import(t.Zip, files, dst, t.Backups);
-        Check(t.Read("OtherLibrary/" + relative) == "source Steam/" + relative, "Extra file missing");
+        Assert.True(t.Read("OtherLibrary/" + relative) == "source Steam/" + relative, "Extra file missing");
     }
 
-    public static void ForgedDestination(TestFolder t)
+    [Fact]
+    public void ForgedDestination()
     {
+        using var t = new TestFolder();
         Export(t, Settings);
         t.Write("dst", Settings, "original");
         const string other = "Roaming/OtherTool/options.ini";
@@ -114,6 +127,6 @@ internal static class CustomFileTests
         dst.ApproveCustomFiles([file]);
         var changed = file with { Path = t.At("dst", other) };
         Reject(() => Archive.Import(t.Zip, [changed], dst, t.Backups));
-        Check(t.Read(Settings) == "original" && t.Read(other) == "unrelated", "Path substitution succeeded");
+        Assert.True(t.Read(Settings) == "original" && t.Read(other) == "unrelated", "Path substitution succeeded");
     }
 }

@@ -23,11 +23,11 @@ description: Use when implementing, reviewing, debugging or testing CfgBox, the 
 
 ## Проверка и доставка
 
-Проверяй изменения кода из корня репозитория на временных файлах. Тесты распределяй по назначению в CfgBox.Tests и регистрируй в Program.cs.
+Проверяй изменения кода из корня репозитория на временных файлах. В CfgBox.Tests используй xUnit и Moq. Распределяй проверки по папкам Unit, Integration и Scenarios с соответствующим Trait("Category", ...). Для модульных проверок не создавай TestFolder.
 
 ```powershell
 dotnet build CfgBox.slnx -c Release -m:1
-dotnet run --project CfgBox.Tests -c Release --no-build
+dotnet test CfgBox.Tests -c Release --no-build
 ```
 
 Запускай тесты только после успешной сборки. Для изменений интерфейса проверяй вид и поведение затронутых экранов. Для публикации включай в ZIP каталог Config целиком, README и docs.

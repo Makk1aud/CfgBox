@@ -1,12 +1,14 @@
 using CfgBox.Tests.Infrastructure;
-using static CfgBox.Tests.Infrastructure.Assertions;
 
-namespace CfgBox.Tests.Applications;
+namespace CfgBox.Tests.Integration.Discovery;
 
-internal static class PubgTests
+[Trait("Category", "Integration")]
+public sealed class PubgTests
 {
-    public static void Scan(TestFolder t)
+    [Fact]
+    public void Scan()
     {
+        using var t = new TestFolder();
         const string folder = "Local/TslGame/Saved/Config/WindowsNoEditor/";
         string[] names = ["GameUserSettings.ini", "Engine.ini", "Input.ini", "Scalability.ini"];
         foreach (var name in names) t.Write("src", folder + name, name);
@@ -15,18 +17,18 @@ internal static class PubgTests
         t.Write("src", folder + "nested/Input.ini", "excluded");
 
         var files = t.Pc("src").Scan();
-        Check(files.Count == names.Length, "Unexpected PUBG file count");
+        Assert.True(files.Count == names.Length, "Unexpected PUBG file count");
         foreach (var name in names)
         {
             var file = files.Single(f => f.App == "PUBG" && f.Key == name);
-            Check(file.Path == t.At("src", folder + name), $"Wrong PUBG path for {name}");
+            Assert.True(file.Path == t.At("src", folder + name), $"Wrong PUBG path for {name}");
         }
 
         t.Export();
         var dst = t.Pc("dst");
         var selected = Archive.Read(t.Zip, dst).Single(f => f.Key == "Input.ini");
         Archive.Import(t.Zip, [selected], dst, t.Backups);
-        Check(t.Read(folder + "Input.ini") == "Input.ini", "PUBG input settings missing");
-        Check(dst.Scan().Single().Key == "Input.ini", "Unselected PUBG files imported");
+        Assert.True(t.Read(folder + "Input.ini") == "Input.ini", "PUBG input settings missing");
+        Assert.True(dst.Scan().Single().Key == "Input.ini", "Unselected PUBG files imported");
     }
 }
