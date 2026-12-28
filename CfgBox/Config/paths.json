@@ -1,0 +1,17 @@
+{
+  "backupDirectory": "CfgBox/Backups",
+  "steam": {
+    "registry": [
+      {
+        "key": "HKEY_CURRENT_USER\\Software\\Valve\\Steam",
+        "value": "SteamPath"
+      },
+      {
+        "key": "HKEY_LOCAL_MACHINE\\SOFTWARE\\WOW6432Node\\Valve\\Steam",
+        "value": "InstallPath"
+      }
+    ],
+    "fallback": "Steam",
+    "libraries": "steamapps/libraryfolders.vdf"
+  }
+}

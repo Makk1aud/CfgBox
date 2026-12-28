@@ -1,0 +1,132 @@
+using Microsoft.Win32;
+using System.IO;
+using System.Windows;
+
+namespace CfgBox;
+
+public partial class MainWindow
+{
+    const string ZipFilter = "Архив CfgBox (*.zip)|*.zip";
+
+    async void ScanClick(object sender, RoutedEventArgs e) => await Run(async () =>
+    {
+        var local = await Task.Run(() => new Catalog());
+        var files = await Task.Run(local.Scan);
+        installedIcons.Clear();
+        await LoadIcons(files);
+        ShowFiles(local, files, null);
+    });
+
+    void ImportClick(object sender, RoutedEventArgs e)
+    {
+        var picker = new OpenFileDialog { Filter = ZipFilter, Title = "Выберите архив CfgBox" };
+        if (picker.ShowDialog(this) == true) OpenArchive(picker.FileName);
+    }
+
+    async void OpenArchive(string path) => await Run(async () =>
+    {
+        var local = await Task.Run(() => new Catalog());
+        var files = await Task.Run(() => Archive.Read(path, local));
+        await LoadIcons(files);
+        imported.Clear();
+        ShowFiles(local, files, path);
+    });
+
+    void ShowInExplorer(string path)
+    {
+        try
+        {
+            bool exists = File.Exists(path);
+            var target = path;
+            if (!exists)
+            {
+                var folder = Directory.GetParent(path);
+                while (folder != null && !folder.Exists) folder = folder.Parent;
+                if (folder == null) throw new DirectoryNotFoundException("Папка назначения недоступна.");
+                target = folder.FullName;
+            }
+            var explorer = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Windows), "explorer.exe");
+            using var process = System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo
+            {
+                FileName = explorer,
+                Arguments = exists ? $"/select,\"{target}\"" : $"\"{target}\"",
+                UseShellExecute = false
+            });
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or System.ComponentModel.Win32Exception)
+        {
+            Prompt.Show(this, "Не удалось открыть Проводник", ex.Message);
+        }
+    }
+
+    async void DeleteSettings(string name, List<Config> files, bool single = false)
+    {
+        if (source != null || history || catalog == null) return;
+        List<Config> preview;
+        try
+        {
+            preview = catalog.DeletionFiles(files);
+        }
+        catch (Exception ex)
+        {
+            Prompt.Show(this, "Не удалось подготовить удаление", ex.Message);
+            return;
+        }
+        var message = preview.Count > files.Count
+            ? $"CfgBox сохранит в ZIP и удалит перечисленные файлы ({preview.Count}), включая копии .bak, из которых OBS может вернуть прежние настройки."
+            : single
+            ? "CfgBox сохранит копию в разделе «Резервные копии» и удалит только указанный файл."
+            : $"Будут удалены все перечисленные файлы ({files.Count}), даже если они не отмечены. Перед удалением CfgBox сохранит их в разделе «Резервные копии».";
+        if (!Prompt.Show(this, single ? $"Удалить конфиг {name}?" : $"Удалить все настройки {name}?",
+            message, single ? "Удалить конфиг" : "Удалить все настройки", destructive: true,
+            warning: catalog.RunningWarning(files), paths: preview.Select(f => f.Path))) return;
+
+        await Run(async () =>
+        {
+            var keep = Selected().Except(files).Select(f => f.Path).ToHashSet(StringComparer.OrdinalIgnoreCase);
+            var offset = Scroll.VerticalOffset;
+            var backup = await Task.Run(() => single
+                ? Archive.DeleteConfig(files.Single(), catalog, BackupDir, preview)
+                : Archive.DeleteSettings(name, files, catalog, BackupDir, preview));
+            ShowFiles(catalog, await Task.Run(catalog.Scan), null, single ? name : null);
+            Scroll.ScrollToVerticalOffset(offset);
+            foreach (var row in rows) row.Box.IsChecked = keep.Contains(row.File.Path);
+            UpdateSelection();
+            var result = preview.Count == 1 ? "Конфиг удалён." : $"Удалено файлов — {preview.Count}.";
+            Prompt.Show(this, result, "Копия доступна в разделе «Резервные копии».", paths: [backup]);
+        });
+    }
+
+    async void ActionClick(object sender, RoutedEventArgs e)
+    {
+        var files = Selected();
+        if (files.Count == 0) return;
+        if (source == null)
+        {
+            var save = new SaveFileDialog { Filter = ZipFilter, FileName = $"CfgBox-{DateTime.Now:yyyy-MM-dd-HHmmss}.zip" };
+            if (save.ShowDialog(this) != true) return;
+            await Run(async () =>
+            {
+                await Task.Run(() => Archive.Export(save.FileName, files));
+                Prompt.Show(this, "Архив сохранён", $"Файлов в архиве — {files.Count}.", paths: [save.FileName]);
+            });
+            return;
+        }
+        int replaced = files.Count(f => File.Exists(f.Path));
+        var running = catalog!.RunningWarning(files);
+        if (!Prompt.Show(this, "Импортировать настройки?",
+            $"Заменить файлов — {replaced}. Создать новых — {files.Count - replaced}.\nИмпортируйте только доверенные архивы.",
+            "Импортировать", warning: running)) return;
+        await Run(async () =>
+        {
+            var offset = Scroll.VerticalOffset;
+            var backup = await Task.Run(() => Archive.Import(source, files, catalog!, BackupDir));
+            imported.Record(files);
+            ShowFiles(catalog!, visibleFiles, source);
+            Scroll.ScrollToVerticalOffset(offset);
+            Prompt.Show(this, "Импорт завершён", $"Импортировано файлов — {files.Count}." +
+                (backup == null ? "" : "\nПредыдущие настройки доступны в разделе «Резервные копии»."),
+                paths: backup == null ? null : [backup]);
+        });
+    }
+}

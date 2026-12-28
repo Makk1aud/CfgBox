@@ -1,0 +1,44 @@
+{
+  "appPaths": "Software/Microsoft/Windows/CurrentVersion/App Paths",
+  "userPrograms": "Programs",
+  "apps": {
+    "Counter-Strike 2": [
+      { "kind": "steam", "path": "steamapps/common/Counter-Strike Global Offensive/game/bin/win64/cs2.exe" }
+    ],
+    "OBS Studio": [
+      { "kind": "registry", "key": "SOFTWARE/OBS Studio", "path": "bin/64bit/obs64.exe" },
+      { "kind": "installed", "path": "obs-studio/bin/64bit/obs64.exe" },
+      { "kind": "installed", "path": "obs-studio/bin/32bit/obs32.exe" },
+      { "kind": "shortcut", "path": "OBS Studio/OBS Studio (64bit).lnk", "target": "obs64.exe" },
+      { "kind": "steam", "path": "steamapps/common/OBS Studio/bin/64bit/obs64.exe" }
+    ],
+    "Visual Studio Code": [
+      { "kind": "installed", "path": "Microsoft VS Code/Code.exe" },
+      { "kind": "shortcut", "path": "Visual Studio Code/Visual Studio Code.lnk", "target": "Code.exe" },
+      { "kind": "shortcut", "path": "Visual Studio Code.lnk", "target": "Code.exe" }
+    ],
+    "Minecraft": [
+      {
+        "kind": "assets",
+        "path": ".minecraft/assets",
+        "indexes": "indexes",
+        "objects": "objects",
+        "resources": [
+          "icons/icon_64x64.png", "icons/icon_128x128.png", "icons/icon_48x48.png",
+          "icons/icon_32x32.png", "icons/icon_16x16.png"
+        ]
+      },
+      { "kind": "installed", "path": "Minecraft Launcher/MinecraftLauncher.exe" },
+      { "kind": "shortcut", "path": "Minecraft Launcher/Minecraft Launcher.lnk", "target": "MinecraftLauncher.exe" },
+      {
+        "kind": "store",
+        "key": "Software/Classes/Local Settings/Software/Microsoft/Windows/CurrentVersion/AppModel/Repository/Packages",
+        "value": "PackageRootFolder",
+        "package": "Microsoft.4297127D64EC6",
+        "publisher": "8wekyb3d8bbwe",
+        "path": "Assets",
+        "resources": ["Square44x44Logo", "SmallLogo", "Square150x150Logo", "StoreLogo"]
+      }
+    ]
+  }
+}

@@ -1,0 +1,22 @@
+{
+  "name": "Visual Studio Code",
+  "processes": [
+    "Code"
+  ],
+  "locations": [
+    {
+      "root": "Roaming",
+      "directory": "Code/User",
+      "files": [
+        {
+          "key": "settings.json",
+          "label": "Настройки редактора"
+        },
+        {
+          "key": "keybindings.json",
+          "label": "Горячие клавиши"
+        }
+      ]
+    }
+  ]
+}

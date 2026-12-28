@@ -1,0 +1,24 @@
+{
+  "name": "Minecraft",
+  "processes": [
+    "javaw",
+    "java"
+  ],
+  "windowTitlePrefix": "Minecraft",
+  "locations": [
+    {
+      "root": "Roaming",
+      "directory": ".minecraft",
+      "files": [
+        {
+          "key": "options.txt",
+          "label": "Настройки Java Edition"
+        },
+        {
+          "key": "optionsof.txt",
+          "label": "Настройки OptiFine"
+        }
+      ]
+    }
+  ]
+}

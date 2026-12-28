@@ -1,0 +1,57 @@
+using CfgBox.Tests.Applications;
+using CfgBox.Tests.Archives;
+using CfgBox.Tests.Backups;
+using CfgBox.Tests.Infrastructure;
+
+var cases = new (string Name, Action<TestFolder> Run)[]
+{
+    ("Scan allowed configs only", ScanningTests.Scan),
+    ("Use custom JSON locations for scan and restore", ConfigurationTests.MoveRoot),
+    ("Reject invalid and duplicate configuration rules", ConfigurationTests.RejectInvalidRules),
+    ("Resolve existing archive keys with local definitions", ConfigurationTests.ExistingKeys),
+    ("Find configured files in secondary Steam libraries", ConfigurationTests.Library),
+    ("Accumulate import labels without counting a file twice", StatusTests.ImportLabels),
+    ("Show activity labels only for running apps", StatusTests.ActivityLabels),
+    ("Allow OBS writes after a warning", ObsTests.RunningObs),
+    ("Warn only for selected running apps", StatusTests.RunningWarnings),
+    ("Allow mixed import after a warning", StatusTests.RunningMixed),
+    ("Delete and restore one OBS scene with its hidden backup", ObsTests.ObsScene),
+    ("Include only paired OBS backups when deleting all settings", ObsTests.ObsAll),
+    ("Roll back OBS scene deletion when its backup is locked", ObsTests.ObsLocked),
+    ("List multiple apps despite a damaged backup", HistoryTests.ListBackups),
+    ("Remove only the selected backup", HistoryTests.DeleteBackup),
+    ("Refuse deletion outside the backup directory", HistoryTests.OutsideBackup),
+    ("Refuse deletion after a backup changes size", HistoryTests.ChangedBackup),
+    ("Delete one app and restore its settings", DeletionTests.DeleteApp),
+    ("Delete and restore just one config", DeletionTests.DeleteOne),
+    ("Refuse single deletion without a backup", DeletionTests.DeleteOneNoBackup),
+    ("Refuse a substituted path for single deletion", DeletionTests.DeleteOneWrongPath),
+    ("Refuse deletion without backup or full confirmation", DeletionTests.DeleteFailure),
+    ("Roll back deletion when second file is locked", DeletionTests.DeleteLocked),
+    ("Match the Steam account", ScanningTests.Steam),
+    ("Import selection and restore backup", ImportTests.Restore),
+    ("Create missing files without a backup", ImportTests.Create),
+    ("Back up only existing files in a mixed import", ImportTests.Mixed),
+    ("Refuse a broken backup destination", ImportTests.BackupFailure),
+    ("Preserve originals when a target is locked", ImportTests.Locked),
+    ("Verify archive again after preview", SecurityTests.Corrupted),
+    ("Reject a different valid archive after preview", SecurityTests.Swapped),
+    ("Reject traversal in a manifest", SecurityTests.Traversal)
+};
+
+int failures = 0;
+foreach (var test in cases)
+{
+    try
+    {
+        using var folder = new TestFolder();
+        test.Run(folder);
+        Console.WriteLine($"PASS {test.Name}");
+    }
+    catch (Exception e)
+    {
+        Console.Error.WriteLine($"FAIL {test.Name}: {e}");
+        failures++;
+    }
+}
+return failures;

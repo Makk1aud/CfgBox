@@ -1,0 +1,52 @@
+using System.IO;
+using System.Security;
+using System.Text.RegularExpressions;
+
+namespace CfgBox;
+
+public sealed partial class Catalog
+{
+    internal static bool SafeRelative(string value) =>
+        !string.IsNullOrEmpty(value) && value.Split('/').All(SafeName);
+
+    static string Native(string path) => path.Replace('/', Path.DirectorySeparatorChar);
+
+    private static bool SafeName(string name) =>
+        name.Length is > 0 and <= 255 && name[^1] is not (' ' or '.') &&
+        name.IndexOfAny(Path.GetInvalidFileNameChars()) < 0 && !name.Contains('~') &&
+        !Regex.IsMatch(name, @"\A(?:CON|PRN|AUX|NUL|CONIN\$|CONOUT\$|(?:COM|LPT)[0-9¹²³]) *(\.|\z)",
+            RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
+
+    private static bool Unavailable(Exception ex) =>
+        ex is IOException or UnauthorizedAccessException or SecurityException or ArgumentException;
+
+    // Reject junctions and links, including those above directories yet to be created.
+    private static bool PlainPath(string path)
+    {
+        if (!Path.IsPathFullyQualified(path) || path.StartsWith(@"\\", StringComparison.Ordinal)) return false;
+        var root = Path.GetPathRoot(path)!;
+        var current = root;
+        foreach (var part in path[root.Length..].Split(Path.DirectorySeparatorChar))
+        {
+            current = Path.Combine(current, part);
+            try
+            {
+                if ((File.GetAttributes(current) & FileAttributes.ReparsePoint) != 0) return false;
+            }
+            catch (Exception ex) when (ex is FileNotFoundException or DirectoryNotFoundException) { return true; }
+            catch (Exception ex) when (Unavailable(ex)) { return false; }
+        }
+        return true;
+    }
+
+    private static IEnumerable<string> Children(string folder, bool directories)
+    {
+        if (!PlainPath(folder)) return [];
+        try
+        {
+            var entries = directories ? Directory.GetDirectories(folder) : Directory.GetFiles(folder);
+            return entries.Select(path => Path.GetFileName(path));
+        }
+        catch (Exception ex) when (Unavailable(ex)) { return []; }
+    }
+}

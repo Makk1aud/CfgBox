@@ -1,0 +1,46 @@
+{
+  "name": "OBS Studio",
+  "processes": [
+    "obs64",
+    "obs32",
+    "obs"
+  ],
+  "locations": [
+    {
+      "root": "Roaming",
+      "directory": "obs-studio",
+      "files": [
+        {
+          "key": "global.ini",
+          "label": "Общие настройки"
+        },
+        {
+          "key": "user.ini",
+          "label": "Интерфейс"
+        },
+        {
+          "key": "basic/scenes/{name}.json",
+          "label": "Коллекция сцен",
+          "companion": ".bak",
+          "companionLabel": "Копия коллекции сцен OBS"
+        },
+        {
+          "key": "basic/profiles/{profile}/basic.ini",
+          "label": "Профиль {profile}"
+        },
+        {
+          "key": "basic/profiles/{profile}/recordEncoder.json",
+          "label": "Профиль {profile}",
+          "companion": ".bak",
+          "companionLabel": "Копия настроек кодировщика · {profile}"
+        },
+        {
+          "key": "basic/profiles/{profile}/streamEncoder.json",
+          "label": "Профиль {profile}",
+          "companion": ".bak",
+          "companionLabel": "Копия настроек кодировщика · {profile}"
+        }
+      ]
+    }
+  ]
+}

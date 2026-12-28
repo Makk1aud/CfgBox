@@ -1,6 +1,4 @@
 <Solution>
-  <Folder Name="/tests/">
-    <Project Path="tests/CfgBox.Tests.csproj" />
-  </Folder>
   <Project Path="CfgBox/CfgBox.csproj" />
+  <Project Path="CfgBox.Tests/CfgBox.Tests.csproj" />
 </Solution>

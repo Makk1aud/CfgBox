@@ -8,7 +8,7 @@
     <Window.Resources>
         <ResourceDictionary>
             <ResourceDictionary.MergedDictionaries>
-                <ResourceDictionary Source="/CfgBox;component/Theme.xaml"/>
+                <ResourceDictionary Source="/CfgBox;component/Styles/Theme.xaml"/>
             </ResourceDictionary.MergedDictionaries>
             <Geometry x:Key="Upload">M10 14 V2 M5 7 L10 2 15 7 M2 13 V18 H18 V13</Geometry>
             <Geometry x:Key="Download">M10 2 V14 M5 9 L10 14 15 9 M2 13 V18 H18 V13</Geometry>

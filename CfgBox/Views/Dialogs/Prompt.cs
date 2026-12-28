@@ -28,7 +28,7 @@ public static class Prompt
     {
         var theme = new ResourceDictionary
         {
-            Source = new Uri("/CfgBox;component/Theme.xaml", UriKind.Relative)
+            Source = new Uri("/CfgBox;component/Styles/Theme.xaml", UriKind.Relative)
         };
         Brush Color(string key) => (Brush)theme[key];
         var work = SystemParameters.WorkArea;
