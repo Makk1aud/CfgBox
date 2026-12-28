@@ -1,0 +1,39 @@
+{
+  "name": "PyCharm",
+  "processes": [
+    "pycharm64",
+    "pycharm"
+  ],
+  "locations": [
+    {
+      "root": "Roaming",
+      "directory": "JetBrains",
+      "files": [
+        {
+          "key": "PyCharm{version}/options/editor.xml",
+          "label": "Редактор · {version}"
+        },
+        {
+          "key": "PyCharm{version}/options/colors.scheme.xml",
+          "label": "Выбор цветовой схемы · {version}"
+        },
+        {
+          "key": "PyCharm{version}/options/laf.xml",
+          "label": "Тема интерфейса · {version}"
+        },
+        {
+          "key": "PyCharm{version}/keymaps/{name}.xml",
+          "label": "Горячие клавиши · {version}"
+        },
+        {
+          "key": "PyCharm{version}/colors/{name}.icls",
+          "label": "Цветовая схема · {version}"
+        },
+        {
+          "key": "PyCharm{version}/codestyles/{name}.xml",
+          "label": "Стиль кода · {version}"
+        }
+      ]
+    }
+  ]
+}

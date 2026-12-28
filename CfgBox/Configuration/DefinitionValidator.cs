@@ -35,7 +35,7 @@ internal static class DefinitionValidator
     static bool HasValidDirectory(ConfigLocation location) => location.Root switch
     {
         "Steam" when location.Directory == "" => true,
-        "Steam" or "Roaming" or "SteamLibrary" => Catalog.SafeRelative(location.Directory),
+        "Steam" or "Local" or "Documents" or "Roaming" or "SteamLibrary" => Catalog.SafeRelative(location.Directory),
         _ => false
     };
 

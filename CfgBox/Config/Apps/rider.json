@@ -1,0 +1,43 @@
+{
+  "name": "JetBrains Rider",
+  "processes": [
+    "rider64",
+    "rider"
+  ],
+  "locations": [
+    {
+      "root": "Roaming",
+      "directory": "JetBrains",
+      "files": [
+        {
+          "key": "Rider{version}/options/editor.xml",
+          "label": "Редактор · {version}"
+        },
+        {
+          "key": "Rider{version}/options/colors.scheme.xml",
+          "label": "Выбор цветовой схемы · {version}"
+        },
+        {
+          "key": "Rider{version}/options/laf.xml",
+          "label": "Тема интерфейса · {version}"
+        },
+        {
+          "key": "Rider{version}/keymaps/{name}.xml",
+          "label": "Горячие клавиши · {version}"
+        },
+        {
+          "key": "Rider{version}/colors/{name}.icls",
+          "label": "Цветовая схема · {version}"
+        },
+        {
+          "key": "Rider{version}/codestyles/{name}.xml",
+          "label": "Стиль кода · {version}"
+        },
+        {
+          "key": "Rider{version}/resharper-host/GlobalSettingsStorage.DotSettings",
+          "label": "Настройки ReSharper · {version}"
+        }
+      ]
+    }
+  ]
+}

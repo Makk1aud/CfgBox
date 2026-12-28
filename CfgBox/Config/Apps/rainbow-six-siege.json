@@ -1,0 +1,20 @@
+{
+  "name": "Rainbow Six Siege",
+  "processes": [
+    "RainbowSix",
+    "RainbowSix_DX11",
+    "RainbowSix_Vulkan"
+  ],
+  "locations": [
+    {
+      "root": "Documents",
+      "directory": "My Games/Rainbow Six - Siege",
+      "files": [
+        {
+          "key": "{profile}/GameSettings.ini",
+          "label": "Настройки игры · {profile}"
+        }
+      ]
+    }
+  ]
+}

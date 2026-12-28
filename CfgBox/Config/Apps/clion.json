@@ -1,0 +1,39 @@
+{
+  "name": "CLion",
+  "processes": [
+    "clion64",
+    "clion"
+  ],
+  "locations": [
+    {
+      "root": "Roaming",
+      "directory": "JetBrains",
+      "files": [
+        {
+          "key": "CLion{version}/options/editor.xml",
+          "label": "Редактор · {version}"
+        },
+        {
+          "key": "CLion{version}/options/colors.scheme.xml",
+          "label": "Выбор цветовой схемы · {version}"
+        },
+        {
+          "key": "CLion{version}/options/laf.xml",
+          "label": "Тема интерфейса · {version}"
+        },
+        {
+          "key": "CLion{version}/keymaps/{name}.xml",
+          "label": "Горячие клавиши · {version}"
+        },
+        {
+          "key": "CLion{version}/colors/{name}.icls",
+          "label": "Цветовая схема · {version}"
+        },
+        {
+          "key": "CLion{version}/codestyles/{name}.xml",
+          "label": "Стиль кода · {version}"
+        }
+      ]
+    }
+  ]
+}

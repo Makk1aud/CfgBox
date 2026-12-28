@@ -1,0 +1,44 @@
+{
+  "name": "Deadlock",
+  "processes": [
+    "deadlock"
+  ],
+  "locations": [
+    {
+      "root": "SteamLibrary",
+      "directory": "steamapps/common/Deadlock/game/citadel",
+      "files": [
+        {
+          "key": "cfg/autoexec.cfg",
+          "label": "Команды при запуске"
+        },
+        {
+          "key": "addons/{mods}",
+          "label": "Моды"
+        }
+      ]
+    },
+    {
+      "root": "Steam",
+      "directory": "",
+      "files": [
+        {
+          "key": "userdata/{account}/1422450/remote/cfg/citadelkeys_personal.lst",
+          "label": "Бинды · Steam {account}"
+        },
+        {
+          "key": "userdata/{account}/1422450/remote/user_convars.vcfg",
+          "label": "Пользовательские настройки · Steam {account}"
+        },
+        {
+          "key": "userdata/{account}/1422450/local/cfg/video.txt",
+          "label": "Видео · Steam {account}"
+        },
+        {
+          "key": "userdata/{account}/1422450/local/cfg/machine_convars.vcfg",
+          "label": "Настройки ПК · Steam {account}"
+        }
+      ]
+    }
+  ]
+}

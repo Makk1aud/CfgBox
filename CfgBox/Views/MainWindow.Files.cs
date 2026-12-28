@@ -121,7 +121,7 @@ public partial class MainWindow
     CheckBox? AddFileRow(StackPanel details, Config file, bool incoming)
     {
         bool available = !string.IsNullOrEmpty(file.Path);
-        var line = new DockPanel { Margin = new(35,0,7,0), ToolTip = available ? file.Path : "Проверьте установку игры и аккаунт Steam" };
+        var line = new DockPanel { Margin = new(35,0,7,0), ToolTip = available ? file.Path : "Проверьте установку приложения, версию и профиль пользователя" };
         var box = new CheckBox { IsEnabled = available, VerticalAlignment = VerticalAlignment.Center, Margin = new(0,0,6,0) };
         System.Windows.Automation.AutomationProperties.SetName(box, file.Label);
         Dock(line, box, System.Windows.Controls.Dock.Left);
@@ -183,7 +183,7 @@ public partial class MainWindow
         var menu = new ContextMenu { Style = (Style)FindResource("FileMenu"), Items = { reveal } };
         if (!incoming && available)
         {
-            var delete = DeleteCommand("Удалить конфиг");
+            var delete = DeleteCommand(DeletionLabel([file], single: true));
             delete.IsEnabled = exists;
             delete.Click += (_, _) => DeleteSettings(file.App, [file], single: true);
             menu.Items.Add(delete);
@@ -195,7 +195,7 @@ public partial class MainWindow
     {
         var remove = new Button
         {
-            Content = "Удалить все настройки", Foreground = Paint("Danger"), Style = (Style)FindResource("LinkButton"),
+            Content = DeletionLabel(files, single: false), Foreground = Paint("Danger"), Style = (Style)FindResource("LinkButton"),
             HorizontalAlignment = HorizontalAlignment.Right, Padding = new(12,7,12,7),
             Margin = new(0,4,12,8), FontSize = 14, ToolTip = $"Удалить все найденные настройки {name}"
         };

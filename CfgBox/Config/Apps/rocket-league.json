@@ -1,0 +1,22 @@
+{
+  "name": "Rocket League",
+  "processes": [
+    "RocketLeague"
+  ],
+  "locations": [
+    {
+      "root": "Documents",
+      "directory": "My Games/Rocket League/TAGame/Config",
+      "files": [
+        {
+          "key": "TAInput.ini",
+          "label": "Управление"
+        },
+        {
+          "key": "TASystemSettings.ini",
+          "label": "Видео"
+        }
+      ]
+    }
+  ]
+}

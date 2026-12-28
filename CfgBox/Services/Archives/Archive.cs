@@ -15,7 +15,54 @@ public static class Archive
     record Item(string App, string Key, long Size, string Sha256);
     record Manifest(int Version, List<Item> Files);
     static string EntryName(int index) => $"data/{index:D5}.bin";
-    static string Hash(byte[] bytes) => Convert.ToHexString(SHA256.HashData(bytes));
+    const long ModLimit = 2L * 1024 * 1024 * 1024;
+    const long ArchiveLimit = 8L * 1024 * 1024 * 1024;
+
+    internal static bool IsMod(string app, string key) =>
+        app == "Deadlock" && FilePattern.IsMod(key);
+
+    sealed class SizeBudget
+    {
+        long total;
+        long ordinary;
+
+        public void Add(string app, string key, long size)
+        {
+            if (size < 0) throw new InvalidDataException("Некорректный размер файла.");
+            if (IsMod(app, key))
+            {
+                if (size > ModLimit)
+                    throw new InvalidDataException("Размер мода Deadlock превышает 2 ГиБ.");
+            }
+            else
+            {
+                if (size > FileLimit || size > TotalLimit - ordinary)
+                    throw new InvalidDataException("Для обычных файлов допустимо 64 МиБ на файл и 512 МиБ суммарно.");
+                ordinary += size;
+            }
+            if (size > ArchiveLimit - total)
+                throw new InvalidDataException("Общий размер файлов превышает 8 ГиБ.");
+            total += size;
+        }
+    }
+
+    // Hash only the declared payload and refuse extra bytes before they reach disk.
+    static string CopyAndHash(Stream input, Stream output, long size)
+    {
+        using var hash = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
+        Span<byte> buffer = stackalloc byte[16384];
+        while (size > 0)
+        {
+            var chunk = buffer[..(int)Math.Min(size, buffer.Length)];
+            input.ReadExactly(chunk);
+            hash.AppendData(chunk);
+            output.Write(chunk);
+            size -= chunk.Length;
+        }
+        if (input.ReadByte() != -1) throw new InvalidDataException("Превышен размер файла.");
+        return Convert.ToHexString(hash.GetHashAndReset());
+    }
+
     static bool Same(string a, string b) => string.Equals(a, b, StringComparison.OrdinalIgnoreCase);
 
     static bool IsValidEntryName(string name)
@@ -50,16 +97,13 @@ public static class Archive
             throw new InvalidDataException("Нужен архив CfgBox версии 1 с файлами настроек.");
 
         var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-        long total = 0;
+        var budget = new SizeBudget();
         foreach (var item in manifest.Files)
         {
             CheckItem(item);
             if (!seen.Add(item.App + "/" + item.Key))
                 throw new InvalidDataException("В архиве есть дубликаты настроек.");
-            if (item.Size is < 0 or > FileLimit || item.Size > TotalLimit - total)
-                throw new InvalidDataException("Допустимо до 64 МиБ на файл и 512 МиБ на архив.");
-
-            total += item.Size;
+            budget.Add(item.App, item.Key, item.Size);
         }
         return manifest.Files;
     }
@@ -92,7 +136,7 @@ public static class Archive
         return files;
     }
 
-    static void Visit(string zip, Action<Item, byte[]> process)
+    static void Visit(string zip, Func<Item, FileStream?>? stage = null, Action<Item>? verified = null)
     {
         using var archive = ZipFile.OpenRead(zip);
         var files = ReadIndex(archive);
@@ -101,10 +145,13 @@ public static class Archive
             var item = files[i];
             var entry = archive.GetEntry(EntryName(i))
                 ?? throw new InvalidDataException("В архиве отсутствует файл.");
-            var bytes = ReadBytes(entry, item.Size);
-            if (!Same(Hash(bytes), item.Sha256))
+            using var input = entry.Open();
+            using var output = stage?.Invoke(item);
+            var digest = CopyAndHash(input, output ?? Stream.Null, item.Size);
+            if (!Same(digest, item.Sha256))
                 throw new InvalidDataException($"Файл повреждён: {item.Key}");
-            process(item, bytes);
+            output?.Flush(true);
+            verified?.Invoke(item);
         }
     }
 
@@ -124,18 +171,16 @@ public static class Archive
     public static List<Config> Read(string zip, Catalog catalog)
     {
         var result = new List<Config>();
-        Visit(zip, (item, _) => result.Add(DescribeItem(item, catalog) with { ArchiveHash = item.Sha256 }));
+        Visit(zip, verified: item => result.Add(DescribeItem(item, catalog) with { ArchiveHash = item.Sha256 }));
         return result;
     }
 
-    static byte[] ReadLocal(string path)
+    static string HashLocal(Config file)
     {
-        using var stream = File.OpenRead(path);
-        if (stream.Length > FileLimit)
-            throw new InvalidDataException($"Размер файла превышает 64 МиБ: {path}");
-        var data = new byte[(int)stream.Length];
-        stream.ReadExactly(data);
-        return data;
+        using var input = File.OpenRead(file.Path);
+        var size = input.Length;
+        new SizeBudget().Add(file.App, file.Key, size);
+        return CopyAndHash(input, Stream.Null, size);
     }
 
     static void DeleteTemporary(string path)
@@ -165,7 +210,7 @@ public static class Archive
                 hashes = WriteArchive(output, target, files);
                 output.Flush(true);
             }
-            Visit(temp, (_, _) => { });
+            Visit(temp);
             File.Move(temp, target, overwrite);
             created = false;
             return hashes;
@@ -178,22 +223,20 @@ public static class Archive
         using var archive = new ZipArchive(output, ZipArchiveMode.Create, leaveOpen: true);
         var hashes = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
         var manifest = new Manifest(1, []);
-        long total = 0;
+        var budget = new SizeBudget();
         foreach (var file in files)
         {
             if (Same(Path.GetFullPath(file.Path), target) || hashes.ContainsKey(file.Path))
                 throw new InvalidDataException("Совпадение путей файлов.");
 
-            var bytes = ReadLocal(file.Path);
-            total += bytes.Length;
-            if (total > TotalLimit)
-                throw new InvalidDataException("Общий размер файлов превышает 512 МиБ.");
-
-            var digest = Hash(bytes);
+            using var input = File.OpenRead(file.Path);
+            var size = input.Length;
+            budget.Add(file.App, file.Key, size);
+            var compression = IsMod(file.App, file.Key) ? CompressionLevel.Fastest : CompressionLevel.Optimal;
+            using var stream = archive.CreateEntry(EntryName(manifest.Files.Count), compression).Open();
+            var digest = CopyAndHash(input, stream, size);
             hashes.Add(file.Path, digest);
-            using var stream = archive.CreateEntry(EntryName(manifest.Files.Count)).Open();
-            stream.Write(bytes);
-            manifest.Files.Add(new Item(file.App, file.Key, bytes.Length, digest));
+            manifest.Files.Add(new Item(file.App, file.Key, size, digest));
         }
 
         CheckManifest(manifest);
@@ -264,14 +307,14 @@ public static class Archive
         if (wanted.Count == 0) throw new InvalidDataException("Выберите файлы для импорта.");
 
         var paths = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-        Visit(zip, (item, bytes) =>
+        Visit(zip, stage: item =>
         {
-            if (!wanted.Remove((item.App, item.Key), out var choice)) return;
+            if (!wanted.Remove((item.App, item.Key), out var choice)) return null;
             if (choice.ArchiveHash is null || !Same(choice.ArchiveHash, item.Sha256))
                 throw new InvalidDataException("Содержимое архива изменилось. Откройте его снова.");
 
             var file = ResolveDestination(catalog, choice, zip, paths);
-            StageFile(file, bytes, changes);
+            return StageFile(file, changes);
         });
         if (wanted.Count != 0) throw new InvalidDataException("Состав архива изменился.");
     }
@@ -292,16 +335,15 @@ public static class Archive
         return file;
     }
 
-    static void StageFile(Config file, byte[] bytes, List<Change> changes)
+    static FileStream StageFile(Config file, List<Change> changes)
     {
         var folder = Path.GetDirectoryName(file.Path)!;
         Directory.CreateDirectory(folder);
         var staged = Path.Combine(folder, Path.GetRandomFileName());
-        using var output = new FileStream(staged, FileMode.CreateNew, FileAccess.Write);
+        var output = new FileStream(staged, FileMode.CreateNew, FileAccess.Write);
         // Register immediately so the caller also cleans up failed writes.
         changes.Add(new Change(file, staged, File.Exists(file.Path) ? staged + ".old" : null));
-        output.Write(bytes);
-        output.Flush(true);
+        return output;
     }
 
     static string? ApplyWithBackup(List<Change> changes, string backupDir)
@@ -350,7 +392,7 @@ public static class Archive
             return;
         }
 
-        if (Hash(ReadLocal(path)) != hashes[path])
+        if (HashLocal(change.File) != hashes[path])
             throw new IOException($"Файл изменился во время импорта: {path}");
 
         if (change.Staged == null) File.Move(path, change.Original);

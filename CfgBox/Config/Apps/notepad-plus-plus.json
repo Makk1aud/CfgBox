@@ -1,0 +1,42 @@
+{
+  "name": "Notepad++",
+  "processes": [
+    "notepad++"
+  ],
+  "locations": [
+    {
+      "root": "Roaming",
+      "directory": "Notepad++",
+      "files": [
+        {
+          "key": "shortcuts.xml",
+          "label": "Горячие клавиши и макросы"
+        },
+        {
+          "key": "stylers.xml",
+          "label": "Цвета и шрифты"
+        },
+        {
+          "key": "langs.xml",
+          "label": "Настройки языков"
+        },
+        {
+          "key": "contextMenu.xml",
+          "label": "Контекстное меню"
+        },
+        {
+          "key": "userDefineLang.xml",
+          "label": "Пользовательские языки"
+        },
+        {
+          "key": "userDefineLang/{name}.xml",
+          "label": "Описание языка"
+        },
+        {
+          "key": "themes/{name}.xml",
+          "label": "Тема"
+        }
+      ]
+    }
+  ]
+}

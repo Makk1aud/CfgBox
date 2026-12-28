@@ -39,6 +39,8 @@ public static class InstalledIcons
         return source.Kind switch
         {
             "steam" when Exe(path) => Executable(Catalog.FindSteamFile(path)),
+            "versioned" when Exe(path) && Relative(source.Key) && Name(source.Package?.TrimEnd()) =>
+                VersionedIcon(settings, source.Key!, source.Package!, path),
             "installed" when Exe(path) => Installed(settings, path),
             "registry" when Exe(path) && SoftwareKey(source.Key) =>
                 Executable(RegistryPath(Registry.LocalMachine, source.Key!), path),
@@ -117,6 +119,23 @@ public static class InstalledIcons
             if (shortcut != null) Marshal.ReleaseComObject(shortcut);
             Marshal.ReleaseComObject(shell);
         }
+    }
+
+    private static BitmapSource? VersionedIcon(Settings settings, string folder, string prefix, string executable)
+    {
+        var local = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
+        string[] roots = [local, Path.Combine(local, settings.UserPrograms),
+            Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles)];
+        foreach (var root in roots)
+        {
+            var parent = Path.GetFullPath(Path.Combine(root, folder));
+            if (!Local(parent) || !Directory.Exists(parent)) continue;
+            var versions = Directory.EnumerateDirectories(parent)
+                .Where(dir => Path.GetFileName(dir).StartsWith(prefix, StringComparison.OrdinalIgnoreCase));
+            foreach (var dir in versions.OrderDescending())
+                if (Executable(dir, executable) is { } icon) return icon;
+        }
+        return null;
     }
 
     private static BitmapSource? Installed(Settings settings, string relative)

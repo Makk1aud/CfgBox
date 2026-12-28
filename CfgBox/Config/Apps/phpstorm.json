@@ -1,0 +1,39 @@
+{
+  "name": "PhpStorm",
+  "processes": [
+    "phpstorm64",
+    "phpstorm"
+  ],
+  "locations": [
+    {
+      "root": "Roaming",
+      "directory": "JetBrains",
+      "files": [
+        {
+          "key": "PhpStorm{version}/options/editor.xml",
+          "label": "Редактор · {version}"
+        },
+        {
+          "key": "PhpStorm{version}/options/colors.scheme.xml",
+          "label": "Выбор цветовой схемы · {version}"
+        },
+        {
+          "key": "PhpStorm{version}/options/laf.xml",
+          "label": "Тема интерфейса · {version}"
+        },
+        {
+          "key": "PhpStorm{version}/keymaps/{name}.xml",
+          "label": "Горячие клавиши · {version}"
+        },
+        {
+          "key": "PhpStorm{version}/colors/{name}.icls",
+          "label": "Цветовая схема · {version}"
+        },
+        {
+          "key": "PhpStorm{version}/codestyles/{name}.xml",
+          "label": "Стиль кода · {version}"
+        }
+      ]
+    }
+  ]
+}

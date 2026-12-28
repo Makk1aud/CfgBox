@@ -1,0 +1,18 @@
+{
+  "name": "Discord",
+  "processes": [
+    "Discord"
+  ],
+  "locations": [
+    {
+      "root": "Roaming",
+      "directory": "discord",
+      "files": [
+        {
+          "key": "settings.json",
+          "label": "Окно и локальные настройки клиента"
+        }
+      ]
+    }
+  ]
+}

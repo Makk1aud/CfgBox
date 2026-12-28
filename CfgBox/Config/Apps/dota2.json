@@ -1,0 +1,36 @@
+{
+  "name": "Dota 2",
+  "processes": [
+    "dota2"
+  ],
+  "locations": [
+    {
+      "root": "SteamLibrary",
+      "directory": "steamapps/common/dota 2 beta/game/dota/cfg",
+      "files": [
+        {
+          "key": "autoexec.cfg",
+          "label": "Команды при запуске"
+        }
+      ]
+    },
+    {
+      "root": "Steam",
+      "directory": "",
+      "files": [
+        {
+          "key": "userdata/{account}/570/remote/cfg/dotakeys_personal.lst",
+          "label": "Бинды · Steam {account}"
+        },
+        {
+          "key": "userdata/{account}/570/remote/user_convars.vcfg",
+          "label": "Пользовательские настройки · Steam {account}"
+        },
+        {
+          "key": "userdata/{account}/570/local/cfg/video.txt",
+          "label": "Видео · Steam {account}"
+        }
+      ]
+    }
+  ]
+}

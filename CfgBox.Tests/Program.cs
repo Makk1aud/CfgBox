@@ -5,6 +5,9 @@ using CfgBox.Tests.Infrastructure;
 
 var cases = new (string Name, Action<TestFolder> Run)[]
 {
+    ("Stream large Deadlock VPKs and keep normal limits", ModTests.LargeMod),
+    ("Restore nested Deadlock mods to a second library", CatalogExpansionTests.Mods),
+    ("Transfer local game settings and versioned IDE profiles", CatalogExpansionTests.Profiles),
     ("Scan allowed configs only", ScanningTests.Scan),
     ("Use custom JSON locations for scan and restore", ConfigurationTests.MoveRoot),
     ("Reject invalid and duplicate configuration rules", ConfigurationTests.RejectInvalidRules),

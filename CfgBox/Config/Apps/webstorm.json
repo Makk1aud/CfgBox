@@ -1,0 +1,39 @@
+{
+  "name": "WebStorm",
+  "processes": [
+    "webstorm64",
+    "webstorm"
+  ],
+  "locations": [
+    {
+      "root": "Roaming",
+      "directory": "JetBrains",
+      "files": [
+        {
+          "key": "WebStorm{version}/options/editor.xml",
+          "label": "Редактор · {version}"
+        },
+        {
+          "key": "WebStorm{version}/options/colors.scheme.xml",
+          "label": "Выбор цветовой схемы · {version}"
+        },
+        {
+          "key": "WebStorm{version}/options/laf.xml",
+          "label": "Тема интерфейса · {version}"
+        },
+        {
+          "key": "WebStorm{version}/keymaps/{name}.xml",
+          "label": "Горячие клавиши · {version}"
+        },
+        {
+          "key": "WebStorm{version}/colors/{name}.icls",
+          "label": "Цветовая схема · {version}"
+        },
+        {
+          "key": "WebStorm{version}/codestyles/{name}.xml",
+          "label": "Стиль кода · {version}"
+        }
+      ]
+    }
+  ]
+}

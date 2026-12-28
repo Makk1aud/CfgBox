@@ -1,0 +1,39 @@
+{
+  "name": "IntelliJ IDEA",
+  "processes": [
+    "idea64",
+    "idea"
+  ],
+  "locations": [
+    {
+      "root": "Roaming",
+      "directory": "JetBrains",
+      "files": [
+        {
+          "key": "IntelliJIdea{version}/options/editor.xml",
+          "label": "Редактор · {version}"
+        },
+        {
+          "key": "IntelliJIdea{version}/options/colors.scheme.xml",
+          "label": "Выбор цветовой схемы · {version}"
+        },
+        {
+          "key": "IntelliJIdea{version}/options/laf.xml",
+          "label": "Тема интерфейса · {version}"
+        },
+        {
+          "key": "IntelliJIdea{version}/keymaps/{name}.xml",
+          "label": "Горячие клавиши · {version}"
+        },
+        {
+          "key": "IntelliJIdea{version}/colors/{name}.icls",
+          "label": "Цветовая схема · {version}"
+        },
+        {
+          "key": "IntelliJIdea{version}/codestyles/{name}.xml",
+          "label": "Стиль кода · {version}"
+        }
+      ]
+    }
+  ]
+}

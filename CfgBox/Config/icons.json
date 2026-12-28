@@ -2,6 +2,65 @@
   "appPaths": "Software/Microsoft/Windows/CurrentVersion/App Paths",
   "userPrograms": "Programs",
   "apps": {
+    "Deadlock": [
+      {"kind":"steam","path":"steamapps/common/Deadlock/game/bin/win64/deadlock.exe"}
+    ],
+    "Dota 2": [
+      {"kind":"steam","path":"steamapps/common/dota 2 beta/game/bin/win64/dota2.exe"}
+    ],
+    "PUBG": [
+      {"kind":"steam","path":"steamapps/common/PUBG/TslGame/Binaries/Win64/TslGame.exe"}
+    ],
+    "Rocket League": [
+      {"kind":"steam","path":"steamapps/common/rocketleague/Binaries/Win64/RocketLeague.exe"},
+      {"kind":"installed","path":"Epic Games/rocketleague/Binaries/Win64/RocketLeague.exe"}
+    ],
+    "Overwatch 2": [
+      {"kind":"steam","path":"steamapps/common/Overwatch/_retail_/Overwatch.exe"},
+      {"kind":"installed","path":"Overwatch/_retail_/Overwatch.exe"}
+    ],
+    "Rainbow Six Siege": [
+      {"kind":"steam","path":"steamapps/common/Tom Clancy's Rainbow Six Siege/RainbowSix.exe"}
+    ],
+    "Fortnite": [
+      {"kind":"installed","path":"Epic Games/Fortnite/FortniteGame/Binaries/Win64/FortniteClient-Win64-Shipping.exe"}
+    ],
+    "VALORANT": [
+      {"kind":"installed","path":"Riot Games/VALORANT/live/ShooterGame/Binaries/Win64/VALORANT-Win64-Shipping.exe"}
+    ],
+    "Notepad++": [
+      {"kind":"installed","path":"Notepad++/notepad++.exe"}
+    ],
+    "Sublime Text": [
+      {"kind":"installed","path":"Sublime Text/sublime_text.exe"}
+    ],
+    "Discord": [
+      {"kind":"versioned","key":"Discord","package":"app-","path":"Discord.exe"}
+    ],
+    "JetBrains Rider": [
+      {"kind":"versioned","key":"JetBrains","package":"JetBrains Rider ","path":"bin/rider.exe"},
+      {"kind":"installed","path":"JetBrains Rider/bin/rider.exe"}
+    ],
+    "IntelliJ IDEA": [
+      {"kind":"versioned","key":"JetBrains","package":"IntelliJ IDEA ","path":"bin/idea64.exe"},
+      {"kind":"installed","path":"IntelliJ IDEA/bin/idea64.exe"}
+    ],
+    "PyCharm": [
+      {"kind":"versioned","key":"JetBrains","package":"PyCharm ","path":"bin/pycharm64.exe"},
+      {"kind":"installed","path":"PyCharm/bin/pycharm64.exe"}
+    ],
+    "WebStorm": [
+      {"kind":"versioned","key":"JetBrains","package":"WebStorm ","path":"bin/webstorm64.exe"},
+      {"kind":"installed","path":"WebStorm/bin/webstorm64.exe"}
+    ],
+    "CLion": [
+      {"kind":"versioned","key":"JetBrains","package":"CLion ","path":"bin/clion64.exe"},
+      {"kind":"installed","path":"CLion/bin/clion64.exe"}
+    ],
+    "PhpStorm": [
+      {"kind":"versioned","key":"JetBrains","package":"PhpStorm ","path":"bin/phpstorm64.exe"},
+      {"kind":"installed","path":"PhpStorm/bin/phpstorm64.exe"}
+    ],
     "Counter-Strike 2": [
       { "kind": "steam", "path": "steamapps/common/Counter-Strike Global Offensive/game/bin/win64/cs2.exe" }
     ],

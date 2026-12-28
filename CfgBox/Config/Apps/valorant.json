@@ -1,0 +1,31 @@
+{
+  "name": "VALORANT",
+  "processes": [
+    "VALORANT-Win64-Shipping",
+    "VALORANT"
+  ],
+  "locations": [
+    {
+      "root": "Local",
+      "directory": "VALORANT/Saved/Config",
+      "files": [
+        {
+          "key": "{profile}/Windows/GameUserSettings.ini",
+          "label": "Видео · {profile} · Windows"
+        },
+        {
+          "key": "{profile}/Windows/RiotUserSettings.ini",
+          "label": "Настройки игры · {profile} · Windows"
+        },
+        {
+          "key": "{profile}/WindowsClient/GameUserSettings.ini",
+          "label": "Видео · {profile} · WindowsClient"
+        },
+        {
+          "key": "{profile}/WindowsClient/RiotUserSettings.ini",
+          "label": "Настройки игры · {profile} · WindowsClient"
+        }
+      ]
+    }
+  ]
+}

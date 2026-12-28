@@ -12,6 +12,7 @@ public partial class MainWindow
 
     static string Size(long bytes) => bytes switch
     {
+        >= 1073741824 => $"{bytes / 1073741824d:0.##} ГБ",
         >= 1048576 => $"{bytes / 1048576d:0.#} МБ",
         >= 1024 => $"{bytes / 1024d:0.#} КБ",
         _ => $"{bytes} Б"

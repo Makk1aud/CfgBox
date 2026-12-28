@@ -1,0 +1,26 @@
+{
+  "name": "Sublime Text",
+  "processes": [
+    "sublime_text"
+  ],
+  "locations": [
+    {
+      "root": "Roaming",
+      "directory": "Sublime Text/Packages/User",
+      "files": [
+        {
+          "key": "Preferences.sublime-settings",
+          "label": "Настройки редактора"
+        },
+        {
+          "key": "Default (Windows).sublime-keymap",
+          "label": "Горячие клавиши Windows"
+        },
+        {
+          "key": "Default.sublime-keymap",
+          "label": "Общие горячие клавиши"
+        }
+      ]
+    }
+  ]
+}

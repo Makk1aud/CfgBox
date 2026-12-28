@@ -6,13 +6,20 @@ namespace CfgBox;
 internal sealed class FilePattern
 {
     internal string[] Parts { get; }
+    internal const string ModToken = "{mods}";
+    internal const string VersionToken = "{version}";
+    internal bool IsModTree => Parts[^1] == ModToken;
+    internal int FixedCount => IsModTree ? Parts.Length - 1 : Parts.Length;
+    internal bool AcceptsLength(int count) => IsModTree ? count > FixedCount : count == FixedCount;
+    internal static bool IsMod(string file) => file.EndsWith(".vpk", StringComparison.OrdinalIgnoreCase);
+
     readonly Regex? filename;
 
     internal FilePattern(string key)
     {
         Parts = key.Split('/');
         var leaf = Parts[^1];
-        if (!leaf.Contains('{')) return;
+        if (IsModTree || !leaf.Contains('{')) return;
         var expression = Regex.Escape(leaf)
             .Replace(@"\{number}", "[0-9]+")
             .Replace(@"\{name}", "[^/]+");
@@ -27,6 +34,8 @@ internal sealed class FilePattern
         if (!IsValidCompanion(rule)) return false;
 
         var parts = rule.Key.Split('/');
+        if (parts[^1] == ModToken)
+            return rule.Companion == null && parts.Length > 1 && parts[..^1].All(HasNoBraces);
         return parts[..^1].All(IsFolderPattern) && IsFileNamePattern(parts[^1]);
     }
 
@@ -42,7 +51,18 @@ internal sealed class FilePattern
     }
 
     static bool IsFolderPattern(string part) =>
-        part is "{profile}" or "{account}" || HasNoBraces(part);
+        part is "{profile}" or "{account}" || HasNoBraces(part) || IsVersionFolder(part);
+
+    static bool IsVersionFolder(string part) =>
+        part.EndsWith(VersionToken, StringComparison.Ordinal) &&
+        part.Length > VersionToken.Length && HasNoBraces(part[..^VersionToken.Length]);
+
+    static bool MatchesVersion(string pattern, string name)
+    {
+        var prefix = pattern[..^VersionToken.Length];
+        if (!name.StartsWith(prefix, StringComparison.Ordinal)) return false;
+        return Regex.IsMatch(name[prefix.Length..], @"\A[0-9]{4}(\.[0-9]+)+\z", RegexOptions.NonBacktracking);
+    }
 
     static bool IsFileNamePattern(string file)
     {
@@ -62,6 +82,7 @@ internal sealed class FilePattern
         {
             "{profile}" => true,
             "{account}" => IsAccountId(part),
+            var folder when IsVersionFolder(folder) => MatchesVersion(folder, part),
             var literal => literal == part
         };
     }

@@ -12,24 +12,37 @@ public sealed partial class Catalog
     sealed record Mapping(string Root, ConfigRule Rule, FilePattern Pattern, bool Companion = false);
 
     public Catalog() : this(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData,
-        Environment.SpecialFolderOption.DoNotVerify), FindSteam()) { }
+        Environment.SpecialFolderOption.DoNotVerify), FindSteam(),
+        local: UserFolder(Environment.SpecialFolder.LocalApplicationData),
+        documents: UserFolder(Environment.SpecialFolder.MyDocuments)) { }
 
-    public Catalog(string roaming, string steam, Func<string, bool>? isRunning = null, string? definitionsDirectory = null)
+    static string UserFolder(Environment.SpecialFolder folder) =>
+        Environment.GetFolderPath(folder, Environment.SpecialFolderOption.DoNotVerify);
+
+    public Catalog(string roaming, string steam, Func<string, bool>? isRunning = null, string? definitionsDirectory = null,
+        string? local = null, string? documents = null)
     {
         this.isRunning = isRunning;
         apps = SettingsLoader.LoadApps(definitionsDirectory);
         roaming = Path.GetFullPath(roaming);
         steam = Path.GetFullPath(steam);
+        var roots = new Dictionary<string, string>
+        {
+            ["Roaming"] = roaming,
+            ["Steam"] = steam,
+            ["Local"] = local ?? Path.GetFullPath("../Local", roaming),
+            ["Documents"] = documents ?? Path.GetFullPath("../Documents", roaming)
+        };
         foreach (var app in apps.Values)
-            mappings[app.Name] = BuildMappings(app, roaming, steam);
+            mappings[app.Name] = BuildMappings(app, roots);
     }
 
-    private static List<Mapping> BuildMappings(AppDefinition app, string roaming, string steam)
+    private static List<Mapping> BuildMappings(AppDefinition app, Dictionary<string, string> roots)
     {
         var rules = new List<Mapping>();
         foreach (var location in app.Locations)
         {
-            var root = ResolveRoot(location, roaming, steam);
+            var root = ResolveRoot(location, roots);
             if (root == null) continue;
             foreach (var rule in location.Files)
             {
@@ -41,16 +54,14 @@ public sealed partial class Catalog
         return rules;
     }
 
-    private static string? ResolveRoot(ConfigLocation location, string roaming, string steam)
+    private static string? ResolveRoot(ConfigLocation location, Dictionary<string, string> roots)
     {
         var relative = Native(location.Directory);
-        return location.Root switch
-        {
-            "Roaming" => Path.Combine(roaming, relative),
-            "Steam" => Path.Combine(steam, relative),
-            "SteamLibrary" => FindLibraryPath(steam, relative, Directory.Exists),
-            _ => null
-        };
+        if (location.Root == "SteamLibrary")
+            return FindLibraryPath(roots["Steam"], relative, Directory.Exists);
+
+        var root = roots[location.Root];
+        return Path.IsPathFullyQualified(root) ? Path.Combine(root, relative) : null;
     }
 
     public List<Config> Scan()
@@ -76,6 +87,11 @@ public sealed partial class Catalog
     static IEnumerable<string> Enumerate(FilePattern pattern, string folder, int index)
     {
         var part = pattern.Parts[index];
+        if (part == FilePattern.ModToken)
+        {
+            foreach (var file in EnumerateMods(folder)) yield return file;
+            yield break;
+        }
         bool leaf = index == pattern.Parts.Length - 1;
         IEnumerable<string> names = part.Contains('{') ? Children(folder, !leaf) : [part];
         foreach (var name in names)
@@ -85,6 +101,19 @@ public sealed partial class Catalog
             else
                 foreach (var rest in Enumerate(pattern, Path.Combine(folder, name), index + 1))
                     yield return name + "/" + rest;
+        }
+    }
+
+    static IEnumerable<string> EnumerateMods(string folder, string prefix = "")
+    {
+        foreach (var name in Children(folder, directories: false))
+            if (FilePattern.IsMod(name)) yield return prefix + name;
+
+        foreach (var child in Children(folder, directories: true))
+        {
+            if (!SafeName(child) || prefix.Length + child.Length >= 512) continue;
+            foreach (var file in EnumerateMods(Path.Combine(folder, child), prefix + child + "/"))
+                yield return file;
         }
     }
 
@@ -109,8 +138,9 @@ public sealed partial class Catalog
 
     private static bool MatchesKey(FilePattern pattern, string[] parts)
     {
-        if (pattern.Parts.Length != parts.Length) return false;
-        for (int i = 0; i < parts.Length; i++)
+        if (!pattern.AcceptsLength(parts.Length)) return false;
+        if (pattern.IsModTree && !FilePattern.IsMod(parts[^1])) return false;
+        for (int i = 0; i < pattern.FixedCount; i++)
             if (!pattern.Matches(i, parts[i])) return false;
         return true;
     }
@@ -121,7 +151,7 @@ public sealed partial class Catalog
         for (int i = 0; i < parts.Length; i++)
         {
             path = Path.Combine(path, parts[i]);
-            if (mapping.Pattern.Parts[i] != "{account}") continue;
+            if (i >= mapping.Pattern.FixedCount || mapping.Pattern.Parts[i] != "{account}") continue;
             // Never create a Steam account directory from an archive.
             if (!PlainPath(path) || !Directory.Exists(path)) return null;
         }
@@ -130,10 +160,15 @@ public sealed partial class Catalog
 
     private static string FormatLabel(Mapping mapping, string[] parts)
     {
+        if (mapping.Pattern.IsModTree)
+            return $"{mapping.Rule.Label} · {string.Join("/", parts.Skip(mapping.Pattern.FixedCount))}";
+
         var label = mapping.Companion ? mapping.Rule.CompanionLabel! : mapping.Rule.Label;
         for (int i = 0; i < parts.Length; i++)
         {
             var token = mapping.Pattern.Parts[i];
+            if (token.EndsWith(FilePattern.VersionToken, StringComparison.Ordinal))
+                label = label.Replace(FilePattern.VersionToken, parts[i][(token.Length - FilePattern.VersionToken.Length)..]);
             if (token is "{account}" or "{profile}") label = label.Replace(token, parts[i]);
         }
         return $"{label} · {parts[^1]}";

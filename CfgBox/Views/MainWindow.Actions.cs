@@ -94,6 +94,13 @@ public partial class MainWindow
         });
     }
 
+    static string DeletionLabel(List<Config> files, bool single)
+    {
+        bool includesMods = files.Any(file => Archive.IsMod(file.App, file.Key));
+        if (single) return includesMods ? "Удалить мод" : "Удалить конфиг";
+        return includesMods ? "Удалить все настройки и моды" : "Удалить все настройки";
+    }
+
     bool ConfirmSettingsDeletion(string name, List<Config> files, List<Config> preview, bool single, Catalog local)
     {
         var message = preview.Count > files.Count
@@ -101,8 +108,9 @@ public partial class MainWindow
             : single
             ? "CfgBox сохранит копию в разделе «Резервные копии» и удалит только указанный файл."
             : $"Будут удалены все перечисленные файлы ({files.Count}), даже если они не отмечены. Перед удалением CfgBox сохранит их в разделе «Резервные копии».";
-        return Prompt.Show(this, single ? $"Удалить конфиг {name}?" : $"Удалить все настройки {name}?",
-            message, single ? "Удалить конфиг" : "Удалить все настройки", destructive: true,
+        var action = DeletionLabel(files, single);
+        return Prompt.Show(this, $"{action} {name}?",
+            message, action, destructive: true,
             warning: local.RunningWarning(files), paths: preview.Select(f => f.Path));
     }
 
