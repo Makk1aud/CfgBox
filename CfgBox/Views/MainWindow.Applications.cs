@@ -1,4 +1,3 @@
-using System.Diagnostics.CodeAnalysis;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
@@ -7,37 +6,9 @@ namespace CfgBox;
 
 public partial class MainWindow
 {
-    void SetActivity(TextBlock label, string status)
+    async Task LoadIcons(IEnumerable<Config> files, bool reset)
     {
-        label.Visibility = status.Length == 0 ? Visibility.Collapsed : Visibility.Visible;
-        label.Text = "●  " + status;
-        label.Foreground = Paint(status == "Запущено" ? "Primary" : "Warning");
-    }
-
-    [MemberNotNullWhen(true, nameof(catalog))]
-    bool CanRefreshActivity =>
-        catalog is not null && activityLabels.Count > 0 &&
-        !checkingActivity && Shell.IsEnabled && WindowState != WindowState.Minimized;
-
-    async Task RefreshActivity()
-    {
-        if (!CanRefreshActivity) return;
-        checkingActivity = true;
-        try
-        {
-            var local = catalog;
-            var apps = activityLabels.Keys.ToArray();
-            var states = await Task.Run(() => apps.ToDictionary(app => app, local.ActivityLabel));
-            if (catalog != local) return;
-            foreach (var (app, status) in states)
-                if (activityLabels.TryGetValue(app, out var label) && label.Text != "●  " + status)
-                    SetActivity(label, status);
-        }
-        finally { checkingActivity = false; }
-    }
-
-    async Task LoadIcons(IEnumerable<Config> files)
-    {
+        if (reset) installedIcons.Clear();
         var missing = files.Select(f => f.App).Distinct()
             .Where(name => InstalledIcons.Supports(name))
             .Where(name => !installedIcons.ContainsKey(name)).ToArray();

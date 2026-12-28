@@ -1,6 +1,6 @@
 namespace CfgBox;
 
-public sealed partial class Catalog
+internal sealed class ProcessActivity(Dictionary<string, AppDefinition> apps, Func<string, bool>? isRunning)
 {
     private enum Activity { Closed, Running, Uncertain }
 

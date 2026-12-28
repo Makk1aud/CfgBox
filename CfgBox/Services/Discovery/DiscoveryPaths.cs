@@ -4,29 +4,29 @@ using System.Text.RegularExpressions;
 
 namespace CfgBox;
 
-public sealed partial class Catalog
+internal static class DiscoveryPaths
 {
     internal static bool SafeRelative(string value) =>
         !string.IsNullOrEmpty(value) && value.Split('/').All(SafeName);
 
-    static string Native(string path) => path.Replace('/', Path.DirectorySeparatorChar);
+    internal static string Native(string path) => path.Replace('/', Path.DirectorySeparatorChar);
 
-    private static bool SafeName(string name)
+    internal static bool SafeName(string name)
     {
         if (name.Length is 0 or > 255 || name[^1] is ' ' or '.') return false;
         if (name.IndexOfAny(Path.GetInvalidFileNameChars()) >= 0 || name.Contains('~')) return false;
         return !IsReservedDeviceName(name);
     }
 
-    private static bool IsReservedDeviceName(string name) =>
+    internal static bool IsReservedDeviceName(string name) =>
         Regex.IsMatch(name, @"\A(?:CON|PRN|AUX|NUL|CONIN\$|CONOUT\$|(?:COM|LPT)[0-9¹²³]) *(\.|\z)",
             RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
 
-    private static bool Unavailable(Exception ex) =>
+    internal static bool Unavailable(Exception ex) =>
         ex is IOException or UnauthorizedAccessException or SecurityException or ArgumentException;
 
     // Reject junctions and links, including those above directories yet to be created.
-    private static bool PlainPath(string path)
+    internal static bool PlainPath(string path)
     {
         if (!Path.IsPathFullyQualified(path) || path.StartsWith(@"\\", StringComparison.Ordinal)) return false;
         var root = Path.GetPathRoot(path)!;
@@ -44,7 +44,7 @@ public sealed partial class Catalog
         return true;
     }
 
-    private static IEnumerable<string> Children(string folder, bool directories)
+    internal static IEnumerable<string> Children(string folder, bool directories)
     {
         if (!PlainPath(folder)) return [];
         try

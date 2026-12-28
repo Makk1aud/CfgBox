@@ -1,0 +1,100 @@
+using static CfgBox.DisplayFormat;
+
+namespace CfgBox;
+
+public sealed record FileListSnapshot(List<Config> Files, bool Incoming, HashSet<string> Existing,
+    ImportStatus Imported, HashSet<(string App, string Key)> Selection);
+
+public sealed class FileListViewModel : ObservableObject
+{
+    public List<ApplicationViewModel> Groups { get; private set; } = [];
+    public List<object> Items { get; private set; } = [];
+    public List<Config> Selected { get; private set; } = [];
+    public string Summary { get; private set; } = "";
+    public string CountText { get; private set; } = "";
+    public string SelectLabel { get; private set; } = "";
+    public bool HasSelection => Selected.Count > 0;
+    public bool CanToggle => Groups.Any(g => g.Visible && g.Enabled);
+    public RelayCommand ToggleAll { get; }
+    public string Query { get; private set; } = "";
+    int total;
+    bool selectNext;
+    public FileListViewModel() => ToggleAll = new(ToggleSelection, () => CanToggle);
+
+    public HashSet<(string App, string Key)> SelectionKeys() =>
+        Selected.Select(f => (f.App, f.Key)).ToHashSet();
+
+    public void Load(FileListSnapshot snapshot, bool reset, string? expand = null)
+    {
+        var expanded = reset ? new HashSet<string>() : Groups.Where(g => g.Expanded).Select(g => g.Name).ToHashSet();
+        if (expand != null) expanded.Add(expand);
+        var groups = snapshot.Files.GroupBy(f => f.App)
+            .OrderByDescending(g => g.Key == Catalog.CustomApp).ThenBy(g => g.Key).ToList();
+        if (reset && snapshot.Incoming && groups.Count > 0)
+        {
+            var first = groups.FirstOrDefault(g => g.Any(f => f.Path.Length > 0)) ?? groups[0];
+            expanded.Add(first.Key);
+            foreach (var group in groups.Where(g => g.Any(f => f.IsCustom))) expanded.Add(group.Key);
+        }
+        total = snapshot.Files.Count;
+        Groups = groups.Select(g => new ApplicationViewModel(this, g.Key, g.ToList(),
+            expanded.Contains(g.Key), snapshot)).ToList();
+        Filter(Query);
+    }
+
+    public void Filter(string query)
+    {
+        Query = query.Trim();
+        foreach (var group in Groups) group.Visible = Catalog.MatchesSearch(group.Name, Query);
+        int matches = Groups.Count(g => g.Visible);
+        CountText = Query.Length > 0 ? $"Найдено {matches} из {Groups.Count}" :
+            $"{Groups.Count} {Plural(Groups.Count, "приложение", "приложения", "приложений")}   ·   {total} {Plural(total, "файл", "файла", "файлов")}";
+        Raise(nameof(CountText));
+        RebuildRows();
+        SelectionChanged();
+        ToggleAll.Notify();
+    }
+
+    internal void RebuildRows()
+    {
+        var items = new List<object>();
+        foreach (var group in Groups.Where(g => g.Visible))
+        {
+            items.Add(group);
+            if (!group.Expanded) continue;
+            items.AddRange(group.Rows);
+            if (!group.Incoming) items.Add(new GroupFooter(group));
+        }
+        Items = items;
+        Raise(nameof(Items));
+    }
+
+    void ToggleSelection()
+    {
+        foreach (var group in Groups.Where(g => g.Visible)) group.Select(selectNext, false);
+        SelectionChanged();
+    }
+
+    internal void SelectionChanged()
+    {
+        var selected = new List<Config>();
+        int hidden = 0;
+        selectNext = false;
+        foreach (var group in Groups)
+        {
+            if (group.Visible && group.Enabled && group.All != true) selectNext = true;
+            foreach (var row in group.Rows.Where(r => r.Selected))
+            {
+                selected.Add(row.File);
+                if (!group.Visible) hidden++;
+            }
+        }
+        Selected = selected;
+        Summary = $"Выбрано {selected.Count} из {total}    ·    {Size(selected.Sum(f => f.Size))}";
+        if (hidden > 0) Summary += $"    ·    Скрыто {hidden}";
+        SelectLabel = !selectNext && CanToggle ? "Снять выбор" : Query.Length > 0 ? "Выбрать найденное" : "Выбрать всё";
+        Raise(nameof(SelectLabel));
+        Raise(nameof(Summary));
+        Raise(nameof(HasSelection));
+    }
+}

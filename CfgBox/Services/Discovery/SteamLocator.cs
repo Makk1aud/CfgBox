@@ -1,17 +1,19 @@
 using System.IO;
 using Microsoft.Win32;
 
+using static CfgBox.DiscoveryPaths;
+
 namespace CfgBox;
 
-public sealed partial class Catalog
+internal static class SteamLocator
 {
-    private static bool IsInstallationDirectory(string path)
+    internal static bool IsInstallationDirectory(string path)
     {
         if (!Path.IsPathFullyQualified(path)) return false;
         return PlainPath(Path.GetFullPath(path)) && Directory.Exists(path);
     }
 
-    private static string FindSteam()
+    internal static string FindSteam()
     {
         var settings = SettingsLoader.Paths.Steam;
         foreach (var (key, name) in settings.Registry)
@@ -29,7 +31,7 @@ public sealed partial class Catalog
     internal static string? FindSteamFile(string relative) =>
         SafeRelative(relative) ? FindLibraryPath(FindSteam(), Native(relative), File.Exists) : null;
 
-    private static string? FindLibraryPath(string steam, string relative, Func<string, bool> exists)
+    internal static string? FindLibraryPath(string steam, string relative, Func<string, bool> exists)
     {
         foreach (var library in SteamLibraries(steam))
         {
@@ -39,13 +41,13 @@ public sealed partial class Catalog
         return null;
     }
 
-    private static IEnumerable<string> SteamLibraries(string steam)
+    internal static IEnumerable<string> SteamLibraries(string steam)
     {
         yield return steam;
         foreach (var folder in AdditionalLibraries(steam)) yield return folder;
     }
 
-    private static List<string> AdditionalLibraries(string steam)
+    internal static List<string> AdditionalLibraries(string steam)
     {
         var folders = new List<string>();
         var vdf = Path.Combine(steam, Native(SettingsLoader.Paths.Steam.Libraries));
