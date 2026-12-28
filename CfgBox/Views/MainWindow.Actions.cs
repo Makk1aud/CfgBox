@@ -67,7 +67,7 @@ public partial class MainWindow
 
     async void DeleteSettings(string name, List<Config> files, bool single = false)
     {
-        if (!ViewingLocalSettings || name == Catalog.CustomApp) return;
+        if (!ViewingLocalSettings || files.Any(file => file.IsCustom)) return;
         List<Config> preview;
         try
         {
@@ -109,7 +109,7 @@ public partial class MainWindow
             ? $"CfgBox сохранит в ZIP и удалит перечисленные файлы ({preview.Count}), включая копии .bak, из которых OBS может вернуть прежние настройки."
             : single
             ? "CfgBox сохранит копию в разделе «Резервные копии» и удалит только указанный файл."
-            : $"Будут удалены все перечисленные файлы ({files.Count}), даже если они не отмечены. Перед удалением CfgBox сохранит их в разделе «Резервные копии».";
+            : $"Будут удалены перечисленные файлы ({files.Count}), даже если они не отмечены. Добавленные вручную файлы останутся на диске. Перед удалением CfgBox сохранит их в разделе «Резервные копии».";
         var action = DeletionLabel(files, single);
         return Prompt.Show(this, $"{action} {name}?",
             message, action, destructive: true,
@@ -138,8 +138,8 @@ public partial class MainWindow
     async Task ImportSelection(string archivePath, List<Config> files, Catalog local)
     {
         int replaced = files.Count(f => File.Exists(f.Path));
-        var running = local.RunningWarning(files.Where(file => file.App != Catalog.CustomApp).ToList());
-        var customFiles = files.Where(file => file.App == Catalog.CustomApp).ToList();
+        var running = local.RunningWarning(files);
+        var customFiles = files.Where(file => file.IsCustom).ToList();
         string confirmation = customFiles.Count == 0 ? "" : "\nПроверьте пути назначения добавленных вручную файлов.";
         if (!Prompt.Show(this, "Импортировать настройки?",
             $"Заменить файлов — {replaced}. Создать новых — {files.Count - replaced}.\nИмпортируйте только доверенные архивы." + confirmation,

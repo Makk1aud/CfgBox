@@ -33,7 +33,8 @@ public partial class MainWindow
         {
             var first = groups.FirstOrDefault(g => g.Any(f => !string.IsNullOrEmpty(f.Path))) ?? groups[0];
             expandedGroups.Add(first.Key);
-            expandedGroups.Add(Catalog.CustomApp);
+            foreach (var group in groups.Where(group => group.Any(file => file.IsCustom)))
+                expandedGroups.Add(group.Key);
         }
         foreach (var group in groups) AddGroup(group.Key, group.ToList(), incoming, expandedGroups.Contains(group.Key));
         UpdateSelection();
@@ -65,7 +66,12 @@ public partial class MainWindow
             var box = AddFileRow(details, file, incoming);
             if (box != null) boxes.Add(box);
         }
-        if (!incoming && name != Catalog.CustomApp) AddDeleteAllButton(details, name, files);
+        if (!incoming)
+        {
+            details.Children.Add(AddCommands(name));
+            var detected = files.Where(file => !file.IsCustom).ToList();
+            if (detected.Count > 0) AddDeleteAllButton(details, name, detected);
+        }
         BindGroupSelection(card, all, boxes, count, files.Count);
     }
 
@@ -127,7 +133,7 @@ public partial class MainWindow
     CheckBox? AddFileRow(StackPanel details, Config file, bool incoming)
     {
         bool available = !string.IsNullOrEmpty(file.Path);
-        bool custom = file.App == Catalog.CustomApp;
+        bool custom = file.IsCustom;
         string unavailable = custom ? "Выберите папку для импорта" : "Проверьте установку приложения, версию и профиль пользователя";
         var line = new DockPanel { Margin = new(35,0,7,0), ToolTip = available ? file.Path : unavailable };
         var box = new CheckBox { IsEnabled = available, VerticalAlignment = VerticalAlignment.Center, Margin = new(0,0,6,0) };
@@ -190,7 +196,7 @@ public partial class MainWindow
         };
         reveal.Click += Reveal;
         var menu = new ContextMenu { Style = (Style)FindResource("FileMenu"), Items = { reveal } };
-        if (!incoming && file.App == Catalog.CustomApp)
+        if (!incoming && file.IsCustom)
         {
             var forget = new MenuItem
             {
@@ -199,6 +205,16 @@ public partial class MainWindow
             };
             forget.Click += (_, _) => ForgetCustomFile(file);
             menu.Items.Add(forget);
+            if (file.FolderKey is { } folder)
+            {
+                var forgetFolder = new MenuItem
+                {
+                    Header = "Убрать всю папку из списка", Style = (Style)FindResource("FileCommand"),
+                    ToolTip = $"Папка «{Path.GetFileName(folder)}» останется на диске"
+                };
+                forgetFolder.Click += (_, _) => ForgetCustomFile(file, wholeFolder: true);
+                menu.Items.Add(forgetFolder);
+            }
         }
         else if (!incoming && available)
         {

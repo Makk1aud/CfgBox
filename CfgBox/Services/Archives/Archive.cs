@@ -257,7 +257,7 @@ public static class Archive
     public static string DeleteSettings(string app, IReadOnlyList<Config> confirmed, Catalog catalog, string backupDir,
         IReadOnlyList<Config>? preview = null)
     {
-        var files = catalog.Scan().Where(f => f.App == app).ToList();
+        var files = catalog.Scan().Where(f => f.App == app && !f.IsCustom).ToList();
         if (files.Count == 0 || !files.SequenceEqual(confirmed))
             throw new InvalidDataException("Список настроек изменился. Обновите список и проверьте файлы ещё раз.");
 
@@ -267,7 +267,7 @@ public static class Archive
     public static string DeleteConfig(Config confirmed, Catalog catalog, string backupDir,
         IReadOnlyList<Config>? preview = null)
     {
-        var file = catalog.Scan().FirstOrDefault(f => f == confirmed)
+        var file = catalog.Scan().FirstOrDefault(f => !f.IsCustom && f == confirmed)
             ?? throw new InvalidDataException("Конфиг изменился или недоступен. Обновите список и проверьте файл ещё раз.");
         return DeleteWithBackup([file], backupDir, catalog, preview);
     }

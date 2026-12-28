@@ -21,32 +21,109 @@ public partial class MainWindow
         }
     }
 
-    async void AddFilesClick(object sender, RoutedEventArgs e)
+    void AddFilesClick(object sender, RoutedEventArgs e)
     {
         if (!ViewingLocalSettings) return;
-        var local = catalog;
+        var dialog = new Window
+        {
+            Owner = this, Title = "Добавить в архив", ShowInTaskbar = false,
+            WindowStartupLocation = WindowStartupLocation.CenterOwner,
+            Width = 510, Height = Math.Min(560, SystemParameters.WorkArea.Height * .85),
+            ResizeMode = ResizeMode.NoResize, Background = Paint("Canvas"),
+            Foreground = Paint("Ink"), FontFamily = FontFamily, FontSize = 14
+        };
+        dialog.SourceInitialized += (_, _) => Prompt.DarkTitleBar(dialog);
+        dialog.PreviewKeyDown += (_, args) =>
+        {
+            if (args.Key == System.Windows.Input.Key.Escape) dialog.Close();
+        };
+        var apps = new StackPanel { Margin = new(18,12,18,18) };
+        dialog.Content = new ScrollViewer
+        {
+            Content = apps, VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
+            HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled
+        };
+        var heading = Text("Куда добавить настройки?", "Ink", 19);
+        heading.Margin = new(0,6,0,14);
+        heading.FontWeight = FontWeights.SemiBold;
+        apps.Children.Add(heading);
+        foreach (var app in catalog.SupportedApps.Order().Prepend(Catalog.CustomApp))
+        {
+            var row = new DockPanel { Margin = new(0,4,0,4) };
+            Dock(row, AddCommands(app, dialog), System.Windows.Controls.Dock.Right);
+            Dock(row, AppIcon(app, 24), System.Windows.Controls.Dock.Left);
+            row.Children.Add(Text(app, app == Catalog.CustomApp ? "Primary" : "Ink"));
+            apps.Children.Add(row);
+        }
+        dialog.ShowDialog();
+    }
+
+    StackPanel AddCommands(string app, Window? picker = null)
+    {
+        var buttons = new StackPanel { Orientation = Orientation.Horizontal, Margin = new(8,3,8,3) };
+        Button Command(string caption, Action add)
+        {
+            var button = new Button
+            {
+                Content = caption, Style = (Style)FindResource("OutlineButton"),
+                Padding = new(10,4,10,4), Margin = new(4,0,0,0), MinHeight = 32, FontSize = 13
+            };
+            System.Windows.Automation.AutomationProperties.SetName(button, $"{caption} — {app}");
+            button.Click += (_, _) =>
+            {
+                picker?.Close();
+                add();
+            };
+            return button;
+        }
+        buttons.Children.Add(Command("＋ Файлы", () => AddCustomFiles(app)));
+        buttons.Children.Add(Command("＋ Папка", () => AddCustomFolder(app)));
+        return buttons;
+    }
+
+    async void AddCustomFiles(string app)
+    {
+        if (!ViewingLocalSettings) return;
         var picker = new OpenFileDialog
         {
-            Title = "Добавить файлы настроек",
-            Multiselect = true,
+            Title = $"Добавить файлы — {app}", Multiselect = true,
             Filter = "Все файлы (*.*)|*.*"
         };
         if (picker.ShowDialog(this) != true) return;
-
-        await Run(async () =>
-        {
-            var paths = picker.FileNames.ToHashSet(StringComparer.OrdinalIgnoreCase);
-            await Task.Run(() => local.AddCustomFiles(paths));
-            var files = await Task.Run(local.Scan);
-            var selection = SelectionKeys();
-            foreach (var file in files.Where(file => paths.Contains(file.Path)))
-                selection.Add((file.App, file.Key));
-            ShowFiles(local, files, null, Catalog.CustomApp);
-            RestoreSelection(selection);
-        });
+        var paths = picker.FileNames.ToHashSet(StringComparer.OrdinalIgnoreCase);
+        await AddToExport(app, local => local.AddCustomFiles(paths, app), paths.Contains);
     }
 
-    async void ForgetCustomFile(Config file)
+    async void AddCustomFolder(string app)
+    {
+        if (!ViewingLocalSettings) return;
+        var picker = new OpenFolderDialog { Title = $"Добавить папку с вложенными файлами — {app}" };
+        if (picker.ShowDialog(this) != true) return;
+        var folder = picker.FolderName;
+        var prefix = Path.EndsInDirectorySeparator(folder) ? folder : folder + Path.DirectorySeparatorChar;
+        await AddToExport(app, local => local.AddCustomFolder(folder, app),
+            path => path.StartsWith(prefix, StringComparison.OrdinalIgnoreCase));
+    }
+
+    Task AddToExport(string app, Action<Catalog> add, Func<string, bool> matches) => Run(async () =>
+    {
+        if (!ViewingLocalSettings) return;
+        var local = catalog;
+        var selection = SelectionKeys();
+        await Task.Run(() => add(local));
+        var files = await Task.Run(local.Scan);
+        var added = files.Where(file => file.App == app && matches(file.Path)).ToList();
+        foreach (var file in added) selection.Add((file.App, file.Key));
+        var target = added.FirstOrDefault();
+        ShowFiles(local, files, null, target?.App ?? app);
+        RestoreSelection(selection);
+        if (target == null)
+            Prompt.Show(this, "Файлы не добавлены", "Проверьте доступность файлов и не включены ли они в другое приложение.");
+        else
+            rows.FirstOrDefault(row => row.File == target).Box?.BringIntoView();
+    });
+
+    async void ForgetCustomFile(Config file, bool wholeFolder = false)
     {
         if (!ViewingLocalSettings) return;
         var local = catalog;
@@ -54,7 +131,10 @@ public partial class MainWindow
         {
             var selection = SelectionKeys();
             var offset = Scroll.VerticalOffset;
-            await Task.Run(() => local.ForgetCustomFile(file.Key));
+            if (wholeFolder && file.FolderKey is { } folder)
+                await Task.Run(() => local.ForgetCustomFolder(folder));
+            else
+                await Task.Run(() => local.ForgetCustomFile(file.Key));
             var files = await Task.Run(local.Scan);
             ShowFiles(local, files, null);
             RestoreSelection(selection);
@@ -75,9 +155,13 @@ public partial class MainWindow
     async void ChooseDestination(Config file)
     {
         if (!ViewingArchive || catalog is not { } local) return;
-        var picker = new OpenFolderDialog { Title = $"Выберите папку для файла «{file.Label}»" };
+        var picker = new OpenFolderDialog
+        {
+            Title = file.FolderKey == null ? $"Выберите папку для файла «{file.Label}»"
+                : "Выберите корневую папку для всей группы с сохранением вложенных папок"
+        };
         var current = Path.GetDirectoryName(file.Path);
-        if (Directory.Exists(current)) picker.InitialDirectory = current;
+        if (file.FolderKey == null && Directory.Exists(current)) picker.InitialDirectory = current;
         if (picker.ShowDialog(this) != true) return;
 
         await Run(() =>
@@ -85,13 +169,18 @@ public partial class MainWindow
             var selection = SelectionKeys();
             var offset = Scroll.VerticalOffset;
             var updated = local.ChooseFolder(file, picker.FolderName);
-            if (imported.Contains(file) && !StringComparer.OrdinalIgnoreCase.Equals(file.Path, updated.Path))
+            var unchanged = new List<Config>();
+            for (int i = 0; i < visibleFiles.Count; i++)
             {
-                var unchanged = visibleFiles.Where(other => other != file && imported.Contains(other)).ToArray();
-                imported.Clear();
-                imported.Record(unchanged);
+                var other = visibleFiles[i];
+                bool sameFolder = file.FolderKey != null && other.FolderKey == file.FolderKey;
+                var destination = other == file ? updated : sameFolder ? local.RefreshDestination(other) : other;
+                visibleFiles[i] = destination;
+                if (imported.Contains(other) && StringComparer.OrdinalIgnoreCase.Equals(other.Path, destination.Path))
+                    unchanged.Add(other);
             }
-            visibleFiles[visibleFiles.IndexOf(file)] = updated;
+            imported.Clear();
+            imported.Record(unchanged);
             if (string.IsNullOrEmpty(file.Path)) selection.Add((updated.App, updated.Key));
             ShowFiles(local, visibleFiles, source);
             RestoreSelection(selection);
@@ -109,7 +198,9 @@ public partial class MainWindow
         {
             var choose = new Button
             {
-                Content = "Выбрать папку", Style = (Style)FindResource("OutlineButton"),
+                Content = file.FolderKey == null ? "Выбрать папку" : "Корень для всей папки",
+                ToolTip = file.FolderKey == null ? null : $"Изменить назначение всей папки «{Path.GetFileName(file.FolderKey)}»",
+                Style = (Style)FindResource("OutlineButton"),
                 Padding = new(10,4,10,4), Margin = new(12,0,0,0), FontSize = 12,
                 MinHeight = 30, VerticalAlignment = VerticalAlignment.Center
             };

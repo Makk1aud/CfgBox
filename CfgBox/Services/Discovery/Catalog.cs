@@ -124,7 +124,7 @@ public sealed partial class Catalog
 
     // Only the local definition selects a root. Archive keys have to match every segment.
     public Config? Resolve(string app, string key) =>
-        app == CustomApp ? custom.Preview(key) : Resolve(app, key, out _);
+        CustomKey.IsCustom(app, key) ? custom.Preview(app, key) : Resolve(app, key, out _);
 
     Config? Resolve(string app, string key, out Mapping? matched)
     {

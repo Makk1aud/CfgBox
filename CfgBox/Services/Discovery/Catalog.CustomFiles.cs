@@ -13,7 +13,7 @@ public sealed partial class Catalog
         public void Remember(IEnumerable<Config> imported)
         {
             var files = Load();
-            foreach (var file in imported.Where(f => f.App == CustomApp))
+            foreach (var file in imported.Where(f => f.IsCustom))
             {
                 if (!Allowed(file.Path) || !File.Exists(file.Path)) continue;
                 files[file.Key] = file.Path;
@@ -28,7 +28,7 @@ public sealed partial class Catalog
             var saved = JsonSerializer.Deserialize<Dictionary<string, string>>(File.ReadAllText(index));
             if (saved == null) throw new InvalidDataException("Список добавленных файлов повреждён.");
             foreach (var (key, path) in saved)
-                if (ValidKey(key) && Path.IsPathFullyQualified(path))
+                if (SafeRelative(key) && Path.IsPathFullyQualified(path))
                     files[key] = Path.GetFullPath(path);
             return files;
         }
@@ -49,7 +49,7 @@ public sealed partial class Catalog
             finally { File.Delete(temp); }
         }
 
-        public void Add(IEnumerable<string> paths)
+        public void Add(IEnumerable<string> paths, string app)
         {
             var files = Load();
             foreach (var input in paths)
@@ -57,8 +57,9 @@ public sealed partial class Catalog
                 var path = Path.GetFullPath(input);
                 if (!Allowed(path) || !File.Exists(path))
                     throw new IOException($"Недоступный файл — {path}");
-                if (files.Values.Contains(path, StringComparer.OrdinalIgnoreCase)) continue;
-                var key = KeyFor(path);
+                var key = CustomKey.File(app, KeyFor(path));
+                var previous = files.Where(pair => SamePath(pair.Value, path)).Select(pair => pair.Key).ToList();
+                foreach (var old in previous) files.Remove(old);
                 if (files.TryGetValue(key, out var saved) && !SamePath(path, saved))
                     throw new IOException($"Этот путь уже занят другим файлом — {saved}");
                 files[key] = path;
@@ -69,41 +70,68 @@ public sealed partial class Catalog
         public void Forget(string key)
         {
             var files = Load();
-            if (files.Remove(key)) Save(files);
+            files.Remove(key);
+            var folder = CustomKey.Folder(key);
+            if (folder != null && files.TryGetValue(Watch + folder, out var root))
+                files[Skip + key] = root;
+            Save(files);
         }
 
         public IEnumerable<Config> Scan()
         {
-            foreach (var (key, path) in Load())
+            var files = Load();
+            foreach (var (key, path) in files)
             {
-                if (!Allowed(path)) continue;
-                var file = new FileInfo(path);
-                if (file.Exists) yield return new Config(CustomApp, key, key, path, file.Length);
+                if (key.StartsWith(Skip, StringComparison.Ordinal)) continue;
+                if (key.StartsWith(Watch, StringComparison.Ordinal))
+                {
+                    foreach (var child in ScanFolder(key[Watch.Length..], path, files))
+                        yield return child;
+                }
+                else if (Describe(key, path) is { } file) yield return file;
             }
         }
 
+        static bool CanChooseDestination(Config file) =>
+            file.IsCustom && ValidKey(file.Key) && CustomKey.Matches(file.App, file.Key);
+
         public Config Choose(Config file, string folder)
         {
-            if (file.App != CustomApp || !ValidKey(file.Key))
+            if (!CanChooseDestination(file))
                 throw new InvalidDataException("Неверное имя пользовательского файла.");
             if (!Directory.Exists(folder)) throw new DirectoryNotFoundException(folder);
-            var target = Path.Combine(Path.GetFullPath(folder), Path.GetFileName(file.Key));
+            var root = Path.GetFullPath(folder);
+            var target = Path.Combine(root, Native(CustomKey.Relative(file.Key)));
             if (!Allowed(target)) throw new IOException($"Нельзя записать файл — {target}");
-            approved.Remove(file.Key);
-            chosen[file.Key] = target;
+            approved.Clear();
+            if (file.FolderKey is { } group) chosen[group] = root;
+            else chosen[file.Key] = target;
             return file with { Path = target };
+        }
+
+        public Config Refresh(Config file)
+        {
+            if (!file.IsCustom) return file;
+            var target = Preview(file.App, file.Key);
+            return file with { Path = target?.Path ?? "" };
         }
 
         static bool SamePath(string? first, string second) =>
             string.Equals(first, second, StringComparison.OrdinalIgnoreCase);
 
+        bool MatchesPreview(Config file)
+        {
+            if (file.ArchiveHash == null || string.IsNullOrEmpty(file.Path)) return false;
+            return SamePath(Preview(file.App, file.Key)?.Path, file.Path);
+        }
+
         public void Approve(IEnumerable<Config> files)
         {
             approved.Clear();
-            var selection = files.Where(f => f.App == CustomApp).ToList();
+            var selection = files.Where(f => f.IsCustom).ToList();
             foreach (var file in selection)
             {
-                if (file.ArchiveHash == null || !SamePath(Preview(file.Key)?.Path, file.Path))
+                if (!MatchesPreview(file))
                     throw new InvalidDataException($"Проверьте путь для {file.Key}.");
             }
             foreach (var file in selection) approved[file.Key] = file;

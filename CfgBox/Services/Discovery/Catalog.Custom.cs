@@ -7,17 +7,31 @@ public sealed partial class Catalog
     public const string CustomApp = "Мои файлы";
     readonly CustomPaths custom;
 
-    public void AddCustomFiles(IEnumerable<string> paths) => custom.Add(paths);
+    public void AddCustomFiles(IEnumerable<string> paths, string app = CustomApp) =>
+        custom.Add(paths, SupportedOwner(app));
+
+    public void AddCustomFolder(string path, string app = CustomApp) =>
+        custom.AddFolder(path, SupportedOwner(app));
+
+    string SupportedOwner(string app)
+    {
+        if (app == CustomApp) return app;
+        if (apps.TryGetValue(app, out var definition)) return definition.Name;
+        throw new InvalidDataException("Выберите приложение из каталога.");
+    }
+
+    public void ForgetCustomFolder(string key) => custom.ForgetFolder(key);
+    public Config RefreshDestination(Config file) => custom.Refresh(file);
     public void RememberImports(IEnumerable<Config> files) => custom.Remember(files);
     public void ForgetCustomFile(string key) => custom.Forget(key);
     public Config ChooseFolder(Config file, string folder) => custom.Choose(file, folder);
     public void ApproveCustomFiles(IEnumerable<Config> files) => custom.Approve(files);
 
     internal Config? ResolveApproved(Config file) =>
-        file.App == CustomApp ? custom.Approved(file) : Resolve(file.App, file.Key);
+        file.IsCustom ? custom.Approved(file) : Resolve(file.App, file.Key);
 
     internal Config ForBackup(Config file) =>
-        file.App == CustomApp ? file with { Key = custom.KeyFor(file.Path) } : file;
+        file.IsCustom ? file with { Key = CustomKey.File(file.App, custom.KeyFor(file.Path)) } : file;
 
     sealed partial class CustomPaths
     {
@@ -71,18 +85,28 @@ public sealed partial class Catalog
             return !string.Equals(path, index, StringComparison.OrdinalIgnoreCase);
         }
 
-        public Config? Preview(string key)
+        public Config? Preview(string app, string key)
         {
-            if (!ValidKey(key)) return null;
-            var path = chosen.GetValueOrDefault(key) ?? Suggest(key);
-            if (path == null || !Allowed(path)) return null;
-            return new Config(CustomApp, key, key, path, 0);
+            if (!ValidKey(key) || !CustomKey.Matches(app, key)) return null;
+            var path = Destination(key);
+            if (path == null || !Allowed(path)) path = "";
+            return new Config(app, key, CustomKey.Label(key), path, 0);
+        }
+
+        string? Destination(string key)
+        {
+            var group = CustomKey.Folder(key);
+            if (group != null && chosen.TryGetValue(group, out var folder))
+                return Path.Combine(folder, Native(CustomKey.Relative(key)));
+            if (chosen.TryGetValue(key, out var target)) return target;
+            return Suggest(key);
         }
 
         string? Suggest(string key)
         {
             if (Saved.TryGetValue(key, out var saved) && Allowed(saved)) return saved;
-            var parts = key.Split('/', 2);
+            var parts = CustomKey.Portable(key).Split('/', 2);
+            if (parts.Length < 2) return null;
             var relative = Native(parts[1]);
             if (parts[0] == "Disk") return FindOnDisk(relative);
             if (parts[0] == "Library")
