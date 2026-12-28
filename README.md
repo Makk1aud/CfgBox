@@ -142,3 +142,5 @@ dotnet test CfgBox.Tests -c Release --no-build --filter Category=Unit
 dotnet test CfgBox.Tests -c Release --no-build --filter Category=Integration
 dotnet test CfgBox.Tests -c Release --no-build --filter Category=Scenarios
 ```
+
+[Покрытие модульными тестами и повторный замер](docs/UnitCoverage.md)
