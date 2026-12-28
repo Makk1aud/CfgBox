@@ -20,11 +20,13 @@ public partial class MainWindow : Window
     bool checkingActivity;
     Catalog? catalog;
     string? source;
+    Button? activeTab;
     bool history;
 
     public MainWindow()
     {
         InitializeComponent();
+        SearchHost.Child = SearchField(appSearch, FilterCards);
         SourceInitialized += (_, _) => Prompt.DarkTitleBar(this);
         activityTimer.Tick += async (_, _) => await RefreshActivity();
         Loaded += (_, _) => activityTimer.Start();
@@ -76,6 +78,8 @@ public partial class MainWindow : Window
                 tab.ClearValue(ForegroundProperty);
             }
         }
+        if (active != activeTab) appSearch.Clear();
+        activeTab = active;
         history = active == HistoryTab;
         AddFiles.Visibility = active == ExportTab ? Visibility.Visible : Visibility.Collapsed;
         Heading.Text = title;
@@ -88,6 +92,7 @@ public partial class MainWindow : Window
         activityLabels.Clear();
         visibleFiles = [];
         refreshGroups.Clear();
+        cardApps.Clear();
         Cards.Children.Clear();
         Scroll.ScrollToTop();
     }

@@ -73,6 +73,7 @@
             <Grid.RowDefinitions>
                 <RowDefinition Height="Auto"/>
                 <RowDefinition Height="Auto"/>
+                <RowDefinition Height="Auto"/>
                 <RowDefinition/>
                 <RowDefinition Height="Auto"/>
             </Grid.RowDefinitions>
@@ -102,17 +103,20 @@
             <ProgressBar x:Name="Loading" IsIndeterminate="True" Height="2" VerticalAlignment="Bottom"
                          Foreground="{StaticResource Primary}" Background="{StaticResource Canvas}"
                          BorderThickness="0" Visibility="Hidden"/>
-            <DockPanel Grid.Row="1" Margin="28,0,28,3" Height="40">
+            <Border x:Name="SearchHost" Grid.Row="1" Margin="28,0"/>
+            <DockPanel Grid.Row="2" Margin="28,0,28,3" Height="40">
                 <Button x:Name="SelectAll" DockPanel.Dock="Right" Style="{StaticResource LinkButton}" Click="ToggleAll" Padding="8,0,0,0"/>
                 <Button x:Name="AddFiles" DockPanel.Dock="Right" Style="{StaticResource LinkButton}"
                         Click="AddFilesClick" Padding="8,0" Margin="0,0,10,0" Foreground="{StaticResource Primary}"
                         Content="＋ Добавить" ToolTip="Добавить файлы или папку в «Мои файлы» или к приложению"/>
                 <TextBlock x:Name="Count" FontSize="13" Foreground="{StaticResource Muted}" VerticalAlignment="Center"/>
             </DockPanel>
-            <ScrollViewer Grid.Row="2" x:Name="Scroll" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+            <ScrollViewer Grid.Row="3" x:Name="Scroll" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
                 <StackPanel x:Name="Cards" Margin="28,0,28,4"/>
             </ScrollViewer>
-            <Border Grid.Row="3" x:Name="Footer" BorderThickness="0,1,0,0" BorderBrush="{StaticResource Hairline}"
+            <TextBlock x:Name="NoMatches" Grid.Row="3" Margin="28,24" HorizontalAlignment="Center"
+                       VerticalAlignment="Top" Foreground="{StaticResource Muted}" Visibility="Collapsed"/>
+            <Border Grid.Row="4" x:Name="Footer" BorderThickness="0,1,0,0" BorderBrush="{StaticResource Hairline}"
                     Margin="28,0" Padding="0,17,0,20">
                 <DockPanel>
                     <Button x:Name="ActionButton" DockPanel.Dock="Right" VerticalAlignment="Center" Click="ActionClick" Padding="20,12">

@@ -36,6 +36,14 @@
         {
           "key": "Rider{version}/resharper-host/GlobalSettingsStorage.DotSettings",
           "label": "Настройки ReSharper · {version}"
+        },
+        {
+          "key": "Rider{version}/filetypes/{name}.xml",
+          "label": "Пользовательский тип файла · {version}"
+        },
+        {
+          "key": "Rider{version}/inspection/{name}.xml",
+          "label": "Профиль инспекций · {version}"
         }
       ]
     }

@@ -32,6 +32,14 @@
         {
           "key": "PhpStorm{version}/codestyles/{name}.xml",
           "label": "Стиль кода · {version}"
+        },
+        {
+          "key": "PhpStorm{version}/filetypes/{name}.xml",
+          "label": "Пользовательский тип файла · {version}"
+        },
+        {
+          "key": "PhpStorm{version}/inspection/{name}.xml",
+          "label": "Профиль инспекций · {version}"
         }
       ]
     }

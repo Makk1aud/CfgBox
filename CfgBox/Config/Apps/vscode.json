@@ -1,7 +1,8 @@
 {
   "name": "Visual Studio Code",
   "processes": [
-    "Code"
+    "Code",
+    "Code - Insiders"
   ],
   "locations": [
     {
@@ -15,6 +16,68 @@
         {
           "key": "keybindings.json",
           "label": "Горячие клавиши"
+        },
+        {
+          "key": "snippets/{name}.json",
+          "label": "Фрагменты кода"
+        },
+        {
+          "key": "snippets/{name}.code-snippets",
+          "label": "Глобальные фрагменты кода"
+        },
+        {
+          "key": "profiles/{profile}/settings.json",
+          "label": "Настройки редактора · профиль {profile}"
+        },
+        {
+          "key": "profiles/{profile}/keybindings.json",
+          "label": "Горячие клавиши · профиль {profile}"
+        },
+        {
+          "key": "profiles/{profile}/snippets/{name}.json",
+          "label": "Фрагменты кода · профиль {profile}"
+        },
+        {
+          "key": "profiles/{profile}/snippets/{name}.code-snippets",
+          "label": "Глобальные фрагменты кода · профиль {profile}"
+        }
+      ]
+    },
+    {
+      "root": "Roaming",
+      "directory": "",
+      "files": [
+        {
+          "key": "Code - Insiders/User/settings.json",
+          "label": "Insiders · Настройки редактора"
+        },
+        {
+          "key": "Code - Insiders/User/keybindings.json",
+          "label": "Insiders · Горячие клавиши"
+        },
+        {
+          "key": "Code - Insiders/User/snippets/{name}.json",
+          "label": "Insiders · Фрагменты кода"
+        },
+        {
+          "key": "Code - Insiders/User/snippets/{name}.code-snippets",
+          "label": "Insiders · Глобальные фрагменты кода"
+        },
+        {
+          "key": "Code - Insiders/User/profiles/{profile}/settings.json",
+          "label": "Insiders · Настройки редактора · профиль {profile}"
+        },
+        {
+          "key": "Code - Insiders/User/profiles/{profile}/keybindings.json",
+          "label": "Insiders · Горячие клавиши · профиль {profile}"
+        },
+        {
+          "key": "Code - Insiders/User/profiles/{profile}/snippets/{name}.json",
+          "label": "Insiders · Фрагменты кода · профиль {profile}"
+        },
+        {
+          "key": "Code - Insiders/User/profiles/{profile}/snippets/{name}.code-snippets",
+          "label": "Insiders · Глобальные фрагменты кода · профиль {profile}"
         }
       ]
     }

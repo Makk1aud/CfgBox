@@ -32,6 +32,14 @@
         {
           "key": "WebStorm{version}/codestyles/{name}.xml",
           "label": "Стиль кода · {version}"
+        },
+        {
+          "key": "WebStorm{version}/filetypes/{name}.xml",
+          "label": "Пользовательский тип файла · {version}"
+        },
+        {
+          "key": "WebStorm{version}/inspection/{name}.xml",
+          "label": "Профиль инспекций · {version}"
         }
       ]
     }

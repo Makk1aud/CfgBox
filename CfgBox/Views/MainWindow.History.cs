@@ -39,7 +39,13 @@ public partial class MainWindow
         Count.Text = $"{backups.Count} {Plural(backups.Count, "копия", "копии", "копий")}   ·   {Size(backups.Sum(b => b.Size))}";
         if (backups.Count == 0) Empty("Здесь появятся исходные файлы после первой замены или удаления настроек.");
         expandedBackups.IntersectWith(backups.Select(b => b.Path));
-        foreach (var backup in backups) Cards.Children.Add(BackupCard(backup));
+        foreach (var backup in backups)
+        {
+            var card = BackupCard(backup);
+            Cards.Children.Add(card);
+            cardApps.Add(card, backup.Files.Select(file => file.App).Distinct().ToArray());
+        }
+        FinishCards();
     }
 
     Border BackupCard(BackupInfo backup)

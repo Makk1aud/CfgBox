@@ -32,6 +32,14 @@
         {
           "key": "CLion{version}/codestyles/{name}.xml",
           "label": "Стиль кода · {version}"
+        },
+        {
+          "key": "CLion{version}/filetypes/{name}.xml",
+          "label": "Пользовательский тип файла · {version}"
+        },
+        {
+          "key": "CLion{version}/inspection/{name}.xml",
+          "label": "Профиль инспекций · {version}"
         }
       ]
     }

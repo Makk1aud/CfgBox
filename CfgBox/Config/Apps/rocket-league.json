@@ -15,6 +15,10 @@
         {
           "key": "TASystemSettings.ini",
           "label": "Видео"
+        },
+        {
+          "key": "TAGame.ini",
+          "label": "Параметры игры"
         }
       ]
     }

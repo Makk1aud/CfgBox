@@ -39,6 +39,18 @@
           "label": "Профиль {profile}",
           "companion": ".bak",
           "companionLabel": "Копия настроек кодировщика · {profile}"
+        },
+        {
+          "key": "themes/{name}.obt",
+          "label": "Пользовательская тема"
+        },
+        {
+          "key": "themes/{name}.ovt",
+          "label": "Вариант темы"
+        },
+        {
+          "key": "themes/{name}.qss",
+          "label": "Пользовательская тема"
         }
       ]
     }

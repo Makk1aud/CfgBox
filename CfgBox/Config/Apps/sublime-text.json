@@ -19,6 +19,48 @@
         {
           "key": "Default.sublime-keymap",
           "label": "Общие горячие клавиши"
+        },
+        {
+          "key": "{name}.sublime-color-scheme",
+          "label": "Цветовая схема"
+        },
+        {
+          "key": "{name}.tmTheme",
+          "label": "Цветовая схема TextMate"
+        },
+        {
+          "key": "{name}.sublime-theme",
+          "label": "Тема интерфейса"
+        }
+      ]
+    },
+    {
+      "root": "Roaming",
+      "directory": "",
+      "files": [
+        {
+          "key": "Sublime Text 3/Packages/User/Preferences.sublime-settings",
+          "label": "Sublime Text 3 · Настройки редактора"
+        },
+        {
+          "key": "Sublime Text 3/Packages/User/Default (Windows).sublime-keymap",
+          "label": "Sublime Text 3 · Горячие клавиши Windows"
+        },
+        {
+          "key": "Sublime Text 3/Packages/User/Default.sublime-keymap",
+          "label": "Sublime Text 3 · Общие горячие клавиши"
+        },
+        {
+          "key": "Sublime Text 3/Packages/User/{name}.sublime-color-scheme",
+          "label": "Sublime Text 3 · Цветовая схема"
+        },
+        {
+          "key": "Sublime Text 3/Packages/User/{name}.tmTheme",
+          "label": "Sublime Text 3 · Цветовая схема TextMate"
+        },
+        {
+          "key": "Sublime Text 3/Packages/User/{name}.sublime-theme",
+          "label": "Sublime Text 3 · Тема интерфейса"
         }
       ]
     }

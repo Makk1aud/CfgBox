@@ -1,0 +1,84 @@
+{
+  "Counter-Strike 2": [
+    "cs2",
+    "кс2",
+    "контр страйк",
+    "кс го",
+    "csgo"
+  ],
+  "Deadlock": [
+    "дедлок",
+    "дэдлок"
+  ],
+  "Dota 2": [
+    "дота 2"
+  ],
+  "Fortnite": [
+    "фортнайт"
+  ],
+  "PUBG": [
+    "пабг",
+    "battlegrounds"
+  ],
+  "Rainbow Six Siege": [
+    "r6",
+    "r6s",
+    "радуга"
+  ],
+  "Rocket League": [
+    "rl",
+    "рокет лига"
+  ],
+  "Overwatch 2": [
+    "ow2",
+    "оверватч"
+  ],
+  "VALORANT": [
+    "валорант"
+  ],
+  "Minecraft": [
+    "майнкрафт",
+    "bedrock",
+    "java edition"
+  ],
+  "Discord": [
+    "дискорд",
+    "canary",
+    "ptb"
+  ],
+  "OBS Studio": [
+    "обс"
+  ],
+  "Visual Studio Code": [
+    "vscode",
+    "вс код",
+    "инсайдерс",
+    "insiders"
+  ],
+  "JetBrains Rider": [
+    "райдер",
+    "resharper"
+  ],
+  "IntelliJ IDEA": [
+    "идея"
+  ],
+  "PyCharm": [
+    "пайчарм"
+  ],
+  "WebStorm": [
+    "вебшторм"
+  ],
+  "CLion": [
+    "клион"
+  ],
+  "PhpStorm": [
+    "пхпшторм"
+  ],
+  "Notepad++": [
+    "npp",
+    "нотепад"
+  ],
+  "Sublime Text": [
+    "саблайм"
+  ]
+}

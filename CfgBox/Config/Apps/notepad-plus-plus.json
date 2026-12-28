@@ -35,6 +35,14 @@
         {
           "key": "themes/{name}.xml",
           "label": "Тема"
+        },
+        {
+          "key": "functionList/{name}.xml",
+          "label": "Правила списка функций"
+        },
+        {
+          "key": "toolbarButtonsConf.xml",
+          "label": "Панель инструментов"
         }
       ]
     }

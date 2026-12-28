@@ -2,7 +2,9 @@
   "name": "Minecraft",
   "processes": [
     "javaw",
-    "java"
+    "java",
+    "Minecraft.Windows",
+    "Minecraft.Windows.GDK"
   ],
   "windowTitlePrefix": "Minecraft",
   "locations": [
@@ -17,6 +19,42 @@
         {
           "key": "optionsof.txt",
           "label": "Настройки OptiFine"
+        },
+        {
+          "key": "optionsshaders.txt",
+          "label": "Шейдеры OptiFine"
+        },
+        {
+          "key": "config/sodium-options.json",
+          "label": "Графика Sodium"
+        },
+        {
+          "key": "config/iris.properties",
+          "label": "Шейдеры Iris"
+        }
+      ]
+    },
+    {
+      "root": "Roaming",
+      "directory": "",
+      "files": [
+        {
+          "key": "Minecraft Bedrock/Users/{profile}/games/com.mojang/minecraftpe/options.txt",
+          "label": "Minecraft Bedrock · {profile}"
+        },
+        {
+          "key": "Minecraft Bedrock Preview/Users/{profile}/games/com.mojang/minecraftpe/options.txt",
+          "label": "Minecraft Bedrock Preview · {profile}"
+        }
+      ]
+    },
+    {
+      "root": "Local",
+      "directory": "",
+      "files": [
+        {
+          "key": "Packages/Microsoft.MinecraftUWP_8wekyb3d8bbwe/LocalState/games/com.mojang/minecraftpe/options.txt",
+          "label": "Bedrock · UWP"
         }
       ]
     }

@@ -37,6 +37,10 @@
         {
           "key": "userdata/{account}/1422450/local/cfg/machine_convars.vcfg",
           "label": "Настройки ПК · Steam {account}"
+        },
+        {
+          "key": "userdata/{account}/1422450/remote/user_keys.vcfg",
+          "label": "Консольные бинды · Steam {account}"
         }
       ]
     }

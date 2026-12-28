@@ -32,6 +32,46 @@
         {
           "key": "PyCharm{version}/codestyles/{name}.xml",
           "label": "Стиль кода · {version}"
+        },
+        {
+          "key": "PyCharm{version}/filetypes/{name}.xml",
+          "label": "Пользовательский тип файла · {version}"
+        },
+        {
+          "key": "PyCharm{version}/inspection/{name}.xml",
+          "label": "Профиль инспекций · {version}"
+        },
+        {
+          "key": "PyCharmCE{version}/options/editor.xml",
+          "label": "Community · Редактор · {version}"
+        },
+        {
+          "key": "PyCharmCE{version}/options/colors.scheme.xml",
+          "label": "Community · Выбор цветовой схемы · {version}"
+        },
+        {
+          "key": "PyCharmCE{version}/options/laf.xml",
+          "label": "Community · Тема интерфейса · {version}"
+        },
+        {
+          "key": "PyCharmCE{version}/keymaps/{name}.xml",
+          "label": "Community · Горячие клавиши · {version}"
+        },
+        {
+          "key": "PyCharmCE{version}/colors/{name}.icls",
+          "label": "Community · Цветовая схема · {version}"
+        },
+        {
+          "key": "PyCharmCE{version}/codestyles/{name}.xml",
+          "label": "Community · Стиль кода · {version}"
+        },
+        {
+          "key": "PyCharmCE{version}/filetypes/{name}.xml",
+          "label": "Community · Пользовательский тип файла · {version}"
+        },
+        {
+          "key": "PyCharmCE{version}/inspection/{name}.xml",
+          "label": "Community · Профиль инспекций · {version}"
         }
       ]
     }

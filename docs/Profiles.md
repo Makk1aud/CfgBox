@@ -1,0 +1,13 @@
+# Дополнительные профили Windows
+
+В таблице приведены пути для обычных установок. Если каталог перенесён вручную, раскройте карточку приложения и добавьте нужные файлы или папку.
+
+| Приложение | Каталоги и файлы | Ограничения |
+| --- | --- | --- |
+| OBS Studio | [Настройки](https://obsproject.com/forum/threads/configuration-files.115879/) в `%APPDATA%\obs-studio`, коллекции в `basic\scenes`, профили в `basic\profiles`. [Пользовательские темы](https://obsproject.com/kb/themes-guide) из `themes` с [расширениями .obt, .ovt и .qss](https://obsproject.com/forum/threads/how-can-i-make-my-own-theme.178325/). | Для [портативной версии](https://obsproject.com/kb/portable-mode) откройте каталог настроек из меню OBS и добавьте выбранные файлы вручную. Ресурсы тем, сервисы вещания и хранилища браузера автоматически не включаются. |
+| Discord | В [папках Stable, PTB и Canary](https://github.com/TCNOco/TcNo-Acc-Switcher/wiki/Platform-Discord) проверяется только `settings.json` в `%APPDATA%\discord`, `discordptb` и `discordcanary`. | Данные авторизации и локальные хранилища не выбираются автоматически. |
+| Visual Studio Code | [Основной профиль](https://code.visualstudio.com/docs/configure/settings) в `%APPDATA%\Code\User` и [Insiders](https://github.com/microsoft/vscode/issues/47816) в `%APPDATA%\Code - Insiders\User`. Проверяются также `profiles\<ID>`, настройки, привязки клавиш и [фрагменты кода](https://code.visualstudio.com/docs/editing/userdefinedsnippets) в `snippets`. | Сохраняется ID профиля. При несовпадении ID используйте [встроенный экспорт профилей](https://code.visualstudio.com/docs/configure/profiles). Базы расширений и учётных записей исключены. |
+| Minecraft Java | В `%APPDATA%\.minecraft` проверяются `options.txt`, `optionsof.txt`, [optionsshaders.txt](https://github.com/adamurish/Minecraft/blob/master/optionsshaders.txt), в `config` — [sodium-options.json](https://github.com/CaffeineMC/sodium/wiki/Configuration-File) и [iris.properties](https://github.com/IrisShaders/Iris/issues/3451). | Для нестандартных экземпляров лаунчера добавьте настройки из папки конкретной сборки. |
+| Minecraft Bedrock | [Современные версии](https://www.pcgamingwiki.com/wiki/Minecraft%3A_Bedrock_Edition) используют `%APPDATA%\Minecraft Bedrock\Users\<ID>\games\com.mojang\minecraftpe\options.txt` и аналогичный путь в `Minecraft Bedrock Preview`. Для [старых UWP-версий](https://minecraft.wiki/w/Com.mojang) проверяется `%LOCALAPPDATA%\Packages\Microsoft.MinecraftUWP_8wekyb3d8bbwe\LocalState\games\com.mojang\minecraftpe\options.txt`. | Сохраняется исходный ID. Перед переносом проверьте профиль на другом ПК. Миры и учётные записи не включаются. |
+
+Для других приложений см. [игры](Games.md) и [редакторы](Editors.md).

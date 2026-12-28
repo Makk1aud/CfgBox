@@ -9,6 +9,8 @@ var cases = new (string Name, Action<TestFolder> Run)[]
     ("Restore nested Deadlock mods to a second library", CatalogExpansionTests.Mods),
     ("Transfer local game settings and versioned IDE profiles", CatalogExpansionTests.Profiles),
     ("Scan and import PUBG INI files selectively", PubgTests.Scan),
+    ("Find apps by aliases and partial names", CatalogReviewTests.Search),
+    ("Transfer alternate game and app settings without private storage", CatalogReviewTests.Transfer),
     ("Scan allowed configs only", ScanningTests.Scan),
     ("Discover folder additions and persist exclusions", CustomFolderTests.RefreshAndForget),
     ("Move a custom folder group without flattening its tree", CustomFolderTests.Relocate),

@@ -12,6 +12,7 @@ public partial class MainWindow
         var sameView = catalog == local && source == zip && !history;
         if (!sameView) expandedGroups.Clear();
         if (expandedApp != null) expandedGroups.Add(expandedApp);
+        if (zip != null && !sameView) appSearch.Clear();
         catalog = local;
         source = zip;
         bool incoming = zip != null;
@@ -37,7 +38,7 @@ public partial class MainWindow
                 expandedGroups.Add(group.Key);
         }
         foreach (var group in groups) AddGroup(group.Key, group.ToList(), incoming, expandedGroups.Contains(group.Key));
-        UpdateSelection();
+        FinishCards();
     }
 
     void AddGroup(string name, List<Config> files, bool incoming, bool expanded)
@@ -49,6 +50,7 @@ public partial class MainWindow
             BorderBrush = Paint("Hairline"), BorderThickness = new(1), Child = stack
         };
         Cards.Children.Add(card);
+        cardApps.Add(card, [name]);
         var header = new DockPanel { Margin = new(7,0,12,0), MinHeight = 62 };
         stack.Children.Add(header);
         var all = new CheckBox { VerticalAlignment = VerticalAlignment.Center, ToolTip = "Все файлы • " + name };
@@ -261,8 +263,9 @@ public partial class MainWindow
 
     void ToggleAll(object sender, RoutedEventArgs e)
     {
-        bool value = Selected().Count < rows.Count;
-        foreach (var row in rows) row.Box.IsChecked = value;
+        var matches = MatchingBoxes();
+        bool value = matches.Any(box => box.IsChecked != true);
+        foreach (var box in matches) box.IsChecked = value;
         UpdateSelection();
     }
 
@@ -270,10 +273,14 @@ public partial class MainWindow
     {
         foreach (var refresh in refreshGroups) refresh();
         var files = Selected();
-        SelectAll.IsEnabled = rows.Count > 0;
-        bool allSelected = rows.Count > 0 && files.Count == rows.Count;
-        SelectAll.Content = allSelected ? "Снять выбор" : "Выбрать всё";
+        var matches = MatchingBoxes();
+        SelectAll.IsEnabled = matches.Count > 0;
+        bool allSelected = matches.Count > 0 && matches.All(box => box.IsChecked == true);
+        SelectAll.Content = allSelected ? "Снять выбор" : query.Length > 0 ? "Выбрать найденное" : "Выбрать всё";
+        SelectAll.ToolTip = query.Length == 0 ? null : "Только файлы найденных приложений";
         ActionButton.IsEnabled = files.Count > 0;
         Summary.Text = $"Выбрано {files.Count} из {visibleFiles.Count}    ·    {Size(files.Sum(f => f.Size))}";
+        int hidden = files.Count(file => !MatchesApp(file.App, query));
+        if (hidden > 0) Summary.Text += $"    ·    Скрыто {hidden}";
     }
 }

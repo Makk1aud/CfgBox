@@ -29,6 +29,14 @@
         {
           "key": "userdata/{account}/570/local/cfg/video.txt",
           "label": "Видео · Steam {account}"
+        },
+        {
+          "key": "userdata/{account}/570/remote/user_keys.vcfg",
+          "label": "Консольные бинды · Steam {account}"
+        },
+        {
+          "key": "userdata/{account}/570/local/cfg/machine_convars.vcfg",
+          "label": "Настройки ПК · Steam {account}"
         }
       ]
     }

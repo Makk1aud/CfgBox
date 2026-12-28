@@ -32,6 +32,46 @@
         {
           "key": "IntelliJIdea{version}/codestyles/{name}.xml",
           "label": "Стиль кода · {version}"
+        },
+        {
+          "key": "IntelliJIdea{version}/filetypes/{name}.xml",
+          "label": "Пользовательский тип файла · {version}"
+        },
+        {
+          "key": "IntelliJIdea{version}/inspection/{name}.xml",
+          "label": "Профиль инспекций · {version}"
+        },
+        {
+          "key": "IdeaIC{version}/options/editor.xml",
+          "label": "Community · Редактор · {version}"
+        },
+        {
+          "key": "IdeaIC{version}/options/colors.scheme.xml",
+          "label": "Community · Выбор цветовой схемы · {version}"
+        },
+        {
+          "key": "IdeaIC{version}/options/laf.xml",
+          "label": "Community · Тема интерфейса · {version}"
+        },
+        {
+          "key": "IdeaIC{version}/keymaps/{name}.xml",
+          "label": "Community · Горячие клавиши · {version}"
+        },
+        {
+          "key": "IdeaIC{version}/colors/{name}.icls",
+          "label": "Community · Цветовая схема · {version}"
+        },
+        {
+          "key": "IdeaIC{version}/codestyles/{name}.xml",
+          "label": "Community · Стиль кода · {version}"
+        },
+        {
+          "key": "IdeaIC{version}/filetypes/{name}.xml",
+          "label": "Community · Пользовательский тип файла · {version}"
+        },
+        {
+          "key": "IdeaIC{version}/inspection/{name}.xml",
+          "label": "Community · Профиль инспекций · {version}"
         }
       ]
     }

@@ -24,38 +24,69 @@ public partial class MainWindow
     void AddFilesClick(object sender, RoutedEventArgs e)
     {
         if (!ViewingLocalSettings) return;
+        CreateAddDialog(catalog).ShowDialog();
+    }
+
+    Window CreateAddDialog(Catalog local)
+    {
         var dialog = new Window
         {
-            Owner = this, Title = "Добавить в архив", ShowInTaskbar = false,
+            Title = "Добавить в архив", ShowInTaskbar = false,
             WindowStartupLocation = WindowStartupLocation.CenterOwner,
             Width = 510, Height = Math.Min(560, SystemParameters.WorkArea.Height * .85),
             ResizeMode = ResizeMode.NoResize, Background = Paint("Canvas"),
             Foreground = Paint("Ink"), FontFamily = FontFamily, FontSize = 14
         };
+        if (IsLoaded) dialog.Owner = this;
         dialog.SourceInitialized += (_, _) => Prompt.DarkTitleBar(dialog);
-        dialog.PreviewKeyDown += (_, args) =>
+        dialog.KeyDown += (_, args) =>
         {
             if (args.Key == System.Windows.Input.Key.Escape) dialog.Close();
         };
         var apps = new StackPanel { Margin = new(18,12,18,18) };
-        dialog.Content = new ScrollViewer
+        var scroll = new ScrollViewer
         {
             Content = apps, VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
             HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled
         };
         var heading = Text("Куда добавить настройки?", "Ink", 19);
-        heading.Margin = new(0,6,0,14);
         heading.FontWeight = FontWeights.SemiBold;
-        apps.Children.Add(heading);
-        foreach (var app in catalog.SupportedApps.Order().Prepend(Catalog.CustomApp))
+        var layout = new DockPanel { Margin = new(0,12,0,0) };
+        dialog.Content = layout;
+        heading.Margin = new(18,6,18,14);
+        Dock(layout, heading, System.Windows.Controls.Dock.Top);
+        var input = new TextBox();
+        var choices = new Dictionary<string, DockPanel>();
+        var empty = Text("Приложения не найдены");
+        empty.Margin = new(0,14,0,0);
+        empty.Visibility = Visibility.Collapsed;
+        var search = SearchField(input, filter =>
+        {
+            int shown = 0;
+            foreach (var (name, row) in choices)
+            {
+                bool match = MatchesApp(name, filter);
+                row.Visibility = match ? Visibility.Visible : Visibility.Collapsed;
+                if (match) shown++;
+            }
+            empty.Visibility = shown == 0 ? Visibility.Visible : Visibility.Collapsed;
+            scroll.ScrollToTop();
+        });
+        search.Margin = new(18,0,18,0);
+        Dock(layout, search, System.Windows.Controls.Dock.Top);
+        layout.Children.Add(scroll);
+        dialog.Loaded += (_, _) => input.Focus();
+        foreach (var app in local.SupportedApps.Order().Prepend(Catalog.CustomApp))
         {
             var row = new DockPanel { Margin = new(0,4,0,4) };
             Dock(row, AddCommands(app, dialog), System.Windows.Controls.Dock.Right);
             Dock(row, AppIcon(app, 24), System.Windows.Controls.Dock.Left);
             row.Children.Add(Text(app, app == Catalog.CustomApp ? "Primary" : "Ink"));
+            choices.Add(app, row);
             apps.Children.Add(row);
         }
-        dialog.ShowDialog();
+        apps.Children.Add(empty);
+        return dialog;
     }
 
     StackPanel AddCommands(string app, Window? picker = null)
@@ -115,6 +146,7 @@ public partial class MainWindow
         var added = files.Where(file => file.App == app && matches(file.Path)).ToList();
         foreach (var file in added) selection.Add((file.App, file.Key));
         var target = added.FirstOrDefault();
+        if (target != null && !MatchesApp(target.App, query)) appSearch.Clear();
         ShowFiles(local, files, null, target?.App ?? app);
         RestoreSelection(selection);
         if (target == null)

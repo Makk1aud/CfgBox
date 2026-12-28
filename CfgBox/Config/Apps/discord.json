@@ -1,7 +1,9 @@
 {
   "name": "Discord",
   "processes": [
-    "Discord"
+    "Discord",
+    "DiscordPTB",
+    "DiscordCanary"
   ],
   "locations": [
     {
@@ -11,6 +13,20 @@
         {
           "key": "settings.json",
           "label": "Окно и локальные настройки клиента"
+        }
+      ]
+    },
+    {
+      "root": "Roaming",
+      "directory": "",
+      "files": [
+        {
+          "key": "discordptb/settings.json",
+          "label": "Discord PTB · локальные настройки"
+        },
+        {
+          "key": "discordcanary/settings.json",
+          "label": "Discord Canary · локальные настройки"
         }
       ]
     }
