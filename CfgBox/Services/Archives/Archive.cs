@@ -324,7 +324,7 @@ public static class Archive
 
     static Config ResolveDestination(Catalog catalog, Config choice, string zip, HashSet<string> paths)
     {
-        var file = catalog.Resolve(choice.App, choice.Key);
+        var file = catalog.ResolveApproved(choice);
         var error = $"Нет однозначного пути для {choice.Key}.";
         if (file is null || !MatchesSelectedPath(file.Path, choice.Path))
             throw new InvalidDataException(error);
@@ -332,7 +332,7 @@ public static class Archive
         if (Same(file.Path, Path.GetFullPath(zip)) || !paths.Add(file.Path))
             throw new InvalidDataException(error);
 
-        return file;
+        return catalog.ForBackup(file);
     }
 
     static FileStream StageFile(Config file, List<Change> changes)

@@ -12,10 +12,12 @@ public partial class MainWindow
     async void ScanClick(object sender, RoutedEventArgs e) => await Run(async () =>
     {
         var local = await Task.Run(() => new Catalog());
+        var selection = !ViewingArchive && !history ? SelectionKeys() : [];
         var files = await Task.Run(local.Scan);
         installedIcons.Clear();
         await LoadIcons(files);
         ShowFiles(local, files, null);
+        RestoreSelection(selection);
     });
 
     void ImportClick(object sender, RoutedEventArgs e)
@@ -61,11 +63,11 @@ public partial class MainWindow
     }
 
     [MemberNotNullWhen(true, nameof(catalog))]
-    bool CanDeleteLocalSettings => source is null && !history && catalog is not null;
+    bool ViewingLocalSettings => source is null && !history && catalog is not null;
 
     async void DeleteSettings(string name, List<Config> files, bool single = false)
     {
-        if (!CanDeleteLocalSettings) return;
+        if (!ViewingLocalSettings || name == Catalog.CustomApp) return;
         List<Config> preview;
         try
         {
@@ -136,19 +138,23 @@ public partial class MainWindow
     async Task ImportSelection(string archivePath, List<Config> files, Catalog local)
     {
         int replaced = files.Count(f => File.Exists(f.Path));
-        var running = local.RunningWarning(files);
+        var running = local.RunningWarning(files.Where(file => file.App != Catalog.CustomApp).ToList());
+        var customFiles = files.Where(file => file.App == Catalog.CustomApp).ToList();
+        string confirmation = customFiles.Count == 0 ? "" : "\nПроверьте пути назначения добавленных вручную файлов.";
         if (!Prompt.Show(this, "Импортировать настройки?",
-            $"Заменить файлов — {replaced}. Создать новых — {files.Count - replaced}.\nИмпортируйте только доверенные архивы.",
-            "Импортировать", warning: running)) return;
+            $"Заменить файлов — {replaced}. Создать новых — {files.Count - replaced}.\nИмпортируйте только доверенные архивы." + confirmation,
+            "Импортировать", warning: running, paths: customFiles.Select(file => file.Path))) return;
         await Run(async () =>
         {
             var offset = Scroll.VerticalOffset;
+            if (customFiles.Count > 0) local.ApproveCustomFiles(customFiles);
             var backup = await Task.Run(() => Archive.Import(archivePath, files, local, BackupDir));
+            var pathWarning = RememberDestinations(local, customFiles);
             imported.Record(files);
             ShowFiles(local, visibleFiles, archivePath);
             Scroll.ScrollToVerticalOffset(offset);
             Prompt.Show(this, "Импорт завершён", $"Импортировано файлов — {files.Count}." +
-                (backup == null ? "" : "\nПредыдущие настройки доступны в разделе «Резервные копии»."),
+                (backup == null ? "" : "\nПредыдущие настройки доступны в разделе «Резервные копии».") + pathWarning,
                 paths: backup == null ? null : [backup]);
         });
     }

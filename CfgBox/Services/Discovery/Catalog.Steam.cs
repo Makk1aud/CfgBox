@@ -31,10 +31,25 @@ public sealed partial class Catalog
 
     private static string? FindLibraryPath(string steam, string relative, Func<string, bool> exists)
     {
-        var direct = Path.Combine(steam, relative);
-        if (PlainPath(direct) && exists(direct)) return direct;
+        foreach (var library in SteamLibraries(steam))
+        {
+            var candidate = Path.GetFullPath(Path.Combine(library, relative));
+            if (PlainPath(candidate) && exists(candidate)) return candidate;
+        }
+        return null;
+    }
+
+    private static IEnumerable<string> SteamLibraries(string steam)
+    {
+        yield return steam;
+        foreach (var folder in AdditionalLibraries(steam)) yield return folder;
+    }
+
+    private static List<string> AdditionalLibraries(string steam)
+    {
+        var folders = new List<string>();
         var vdf = Path.Combine(steam, Native(SettingsLoader.Paths.Steam.Libraries));
-        if (!PlainPath(vdf)) return null;
+        if (!PlainPath(vdf)) return folders;
         try
         {
             foreach (var line in File.ReadLines(vdf))
@@ -42,12 +57,10 @@ public sealed partial class Catalog
                 var fields = line.Split('"');
                 if (fields.Length < 5 || fields[1] != "path") continue;
                 var library = fields[3].Replace(@"\\", @"\");
-                if (!Path.IsPathFullyQualified(library)) continue;
-                var candidate = Path.GetFullPath(Path.Combine(library, relative));
-                if (PlainPath(candidate) && exists(candidate)) return candidate;
+                if (IsInstallationDirectory(library)) folders.Add(Path.GetFullPath(library));
             }
         }
         catch (Exception ex) when (Unavailable(ex)) { }
-        return null;
+        return folders;
     }
 }

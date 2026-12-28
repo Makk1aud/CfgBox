@@ -22,7 +22,9 @@ public partial class MainWindow
         ActionLabel.Text = incoming ? "Импортировать" : "Создать архив";
         ActionIcon.Data = (Geometry)FindResource(incoming ? "Download" : "Upload");
         Note.Text = incoming ? "Перед заменой сохраним копию текущих файлов." : "Архив ZIP без шифрования.";
-        var groups = files.GroupBy(f => f.App).OrderBy(g => g.Key).ToList();
+        var groups = files.GroupBy(f => f.App)
+            .OrderByDescending(g => g.Key == Catalog.CustomApp)
+            .ThenBy(g => g.Key).ToList();
         Count.Text = $"{groups.Count} {Plural(groups.Count, "приложение", "приложения", "приложений")}   ·   {files.Count} {Plural(files.Count, "файл", "файла", "файлов")}";
         if (files.Count == 0) Empty(incoming ? "В архиве нет настроек." :
             $"Конфиги пока не найдены\n\nПоддерживаются {string.Join(", ", local.SupportedApps.Order())}. Запустите нужную программу, сохраните настройки и нажмите «Обновить».");
@@ -31,6 +33,7 @@ public partial class MainWindow
         {
             var first = groups.FirstOrDefault(g => g.Any(f => !string.IsNullOrEmpty(f.Path))) ?? groups[0];
             expandedGroups.Add(first.Key);
+            expandedGroups.Add(Catalog.CustomApp);
         }
         foreach (var group in groups) AddGroup(group.Key, group.ToList(), incoming, expandedGroups.Contains(group.Key));
         UpdateSelection();
@@ -62,7 +65,7 @@ public partial class MainWindow
             var box = AddFileRow(details, file, incoming);
             if (box != null) boxes.Add(box);
         }
-        if (!incoming) AddDeleteAllButton(details, name, files);
+        if (!incoming && name != Catalog.CustomApp) AddDeleteAllButton(details, name, files);
         BindGroupSelection(card, all, boxes, count, files.Count);
     }
 
@@ -104,11 +107,14 @@ public partial class MainWindow
         var badges = new WrapPanel { VerticalAlignment = VerticalAlignment.Center };
         heading.Margin = new(0,0,12,0);
         badges.Children.Add(heading);
-        var activity = Text("", "Primary", 12);
-        activity.Margin = new(0,0,12,0);
-        activityLabels.Add(name, activity);
-        SetActivity(activity, catalog!.ActivityLabel(name));
-        badges.Children.Add(activity);
+        if (name != Catalog.CustomApp)
+        {
+            var activity = Text("", "Primary", 12);
+            activity.Margin = new(0,0,12,0);
+            activityLabels.Add(name, activity);
+            SetActivity(activity, catalog!.ActivityLabel(name));
+            badges.Children.Add(activity);
+        }
         if (incoming && imported.Label(files) is { Length: > 0 } result)
         {
             var done = Text("✓  " + result, "Primary", 12);
@@ -121,7 +127,9 @@ public partial class MainWindow
     CheckBox? AddFileRow(StackPanel details, Config file, bool incoming)
     {
         bool available = !string.IsNullOrEmpty(file.Path);
-        var line = new DockPanel { Margin = new(35,0,7,0), ToolTip = available ? file.Path : "Проверьте установку приложения, версию и профиль пользователя" };
+        bool custom = file.App == Catalog.CustomApp;
+        string unavailable = custom ? "Выберите папку для импорта" : "Проверьте установку приложения, версию и профиль пользователя";
+        var line = new DockPanel { Margin = new(35,0,7,0), ToolTip = available ? file.Path : unavailable };
         var box = new CheckBox { IsEnabled = available, VerticalAlignment = VerticalAlignment.Center, Margin = new(0,0,6,0) };
         System.Windows.Automation.AutomationProperties.SetName(box, file.Label);
         Dock(line, box, System.Windows.Controls.Dock.Left);
@@ -145,7 +153,8 @@ public partial class MainWindow
         line.Children.Add(toggle);
         details.Children.Add(new Border
         {
-            BorderBrush = Paint("Divider"), BorderThickness = new(0,1,0,0), Child = line,
+            BorderBrush = Paint("Divider"), BorderThickness = new(0,1,0,0),
+            Child = custom ? CustomFileDetails(file, line, incoming) : line,
             Background = Brushes.Transparent,
             ContextMenu = menu
         });
@@ -181,7 +190,17 @@ public partial class MainWindow
         };
         reveal.Click += Reveal;
         var menu = new ContextMenu { Style = (Style)FindResource("FileMenu"), Items = { reveal } };
-        if (!incoming && available)
+        if (!incoming && file.App == Catalog.CustomApp)
+        {
+            var forget = new MenuItem
+            {
+                Header = "Убрать из списка", Style = (Style)FindResource("FileCommand"),
+                ToolTip = "Файл останется на диске"
+            };
+            forget.Click += (_, _) => ForgetCustomFile(file);
+            menu.Items.Add(forget);
+        }
+        else if (!incoming && available)
         {
             var delete = DeleteCommand(DeletionLabel([file], single: true));
             delete.IsEnabled = exists;

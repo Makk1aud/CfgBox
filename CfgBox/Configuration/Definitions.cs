@@ -1,6 +1,6 @@
 namespace CfgBox;
 
-internal sealed record PathSettings(string BackupDirectory, SteamSettings Steam);
+internal sealed record PathSettings(string CustomFiles, string BackupDirectory, SteamSettings Steam);
 internal sealed record SteamSettings(RegistryLocation[] Registry, string Fallback, string Libraries);
 internal sealed record RegistryLocation(string Key, string Value);
 

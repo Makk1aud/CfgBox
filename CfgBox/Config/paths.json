@@ -1,4 +1,5 @@
 {
+  "customFiles": "CfgBox/custom-files.json",
   "backupDirectory": "CfgBox/Backups",
   "steam": {
     "registry": [

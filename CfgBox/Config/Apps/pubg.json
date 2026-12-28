@@ -11,6 +11,18 @@
         {
           "key": "GameUserSettings.ini",
           "label": "Настройки игры"
+        },
+        {
+          "key": "Engine.ini",
+          "label": "Параметры движка"
+        },
+        {
+          "key": "Input.ini",
+          "label": "Управление"
+        },
+        {
+          "key": "Scalability.ini",
+          "label": "Качество графики"
         }
       ]
     }

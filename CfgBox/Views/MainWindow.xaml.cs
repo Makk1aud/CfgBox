@@ -77,6 +77,7 @@ public partial class MainWindow : Window
             }
         }
         history = active == HistoryTab;
+        AddFiles.Visibility = active == ExportTab ? Visibility.Visible : Visibility.Collapsed;
         Heading.Text = title;
         Hint.Text = hint;
         SecondaryLabel.Text = active == ImportTab ? "Другой архив" : "Обновить";

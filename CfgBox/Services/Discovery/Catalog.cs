@@ -14,13 +14,15 @@ public sealed partial class Catalog
     public Catalog() : this(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData,
         Environment.SpecialFolderOption.DoNotVerify), FindSteam(),
         local: UserFolder(Environment.SpecialFolder.LocalApplicationData),
-        documents: UserFolder(Environment.SpecialFolder.MyDocuments)) { }
+        documents: UserFolder(Environment.SpecialFolder.MyDocuments),
+        profile: UserFolder(Environment.SpecialFolder.UserProfile),
+        desktop: UserFolder(Environment.SpecialFolder.DesktopDirectory)) { }
 
     static string UserFolder(Environment.SpecialFolder folder) =>
         Environment.GetFolderPath(folder, Environment.SpecialFolderOption.DoNotVerify);
 
     public Catalog(string roaming, string steam, Func<string, bool>? isRunning = null, string? definitionsDirectory = null,
-        string? local = null, string? documents = null)
+        string? local = null, string? documents = null, string? profile = null, string? desktop = null)
     {
         this.isRunning = isRunning;
         apps = SettingsLoader.LoadApps(definitionsDirectory);
@@ -33,6 +35,7 @@ public sealed partial class Catalog
             ["Local"] = local ?? Path.GetFullPath("../Local", roaming),
             ["Documents"] = documents ?? Path.GetFullPath("../Documents", roaming)
         };
+        custom = new CustomPaths(roots, profile, desktop);
         foreach (var app in apps.Values)
             mappings[app.Name] = BuildMappings(app, roots);
     }
@@ -81,6 +84,8 @@ public sealed partial class Catalog
             }
             catch (Exception ex) when (Unavailable(ex)) { }
         }
+        foreach (var added in custom.Scan())
+            if (seen.Add(added.Path)) files.Add(added);
         return files.OrderBy(f => f.App).ThenBy(f => f.Label).ToList();
     }
 
@@ -118,7 +123,8 @@ public sealed partial class Catalog
     }
 
     // Only the local definition selects a root. Archive keys have to match every segment.
-    public Config? Resolve(string app, string key) => Resolve(app, key, out _);
+    public Config? Resolve(string app, string key) =>
+        app == CustomApp ? custom.Preview(key) : Resolve(app, key, out _);
 
     Config? Resolve(string app, string key, out Mapping? matched)
     {

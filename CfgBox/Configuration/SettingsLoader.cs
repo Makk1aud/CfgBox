@@ -45,7 +45,8 @@ internal static class SettingsLoader
     static bool HasValidPaths(PathSettings settings)
     {
         var steam = settings.Steam;
-        return Catalog.SafeRelative(settings.BackupDirectory)
+        return Catalog.SafeRelative(settings.CustomFiles)
+            && Catalog.SafeRelative(settings.BackupDirectory)
             && Catalog.SafeRelative(steam.Fallback)
             && Catalog.SafeRelative(steam.Libraries)
             && steam.Registry.All(HasRegistryKey);

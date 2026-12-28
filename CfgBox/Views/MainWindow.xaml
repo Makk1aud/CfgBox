@@ -104,6 +104,9 @@
                          BorderThickness="0" Visibility="Hidden"/>
             <DockPanel Grid.Row="1" Margin="28,0,28,3" Height="40">
                 <Button x:Name="SelectAll" DockPanel.Dock="Right" Style="{StaticResource LinkButton}" Click="ToggleAll" Padding="8,0,0,0"/>
+                <Button x:Name="AddFiles" DockPanel.Dock="Right" Style="{StaticResource LinkButton}"
+                        Click="AddFilesClick" Padding="8,0" Margin="0,0,10,0" Foreground="{StaticResource Primary}"
+                        Content="＋ Добавить файлы" ToolTip="Добавить свои файлы настроек в архив"/>
                 <TextBlock x:Name="Count" FontSize="13" Foreground="{StaticResource Muted}" VerticalAlignment="Center"/>
             </DockPanel>
             <ScrollViewer Grid.Row="2" x:Name="Scroll" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
