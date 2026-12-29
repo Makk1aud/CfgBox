@@ -2,9 +2,9 @@ using System.Globalization;
 
 namespace CfgBox;
 
-internal sealed record SettingOption(string Value, string Label)
+internal sealed record SettingOption(string Value, string Label, bool Recommended = false)
 {
-    public string Display => $"{Label}  ·  {Value}";
+    public string Display => $"{Label}  ·  {Value}" + (Recommended ? "  ★" : "");
 }
 
 internal sealed class SettingRow(GameSetting setting, Action edited) : ObservableObject
@@ -13,15 +13,19 @@ internal sealed class SettingRow(GameSetting setting, Action edited) : Observabl
     public string Label => setting.Label;
     public string Hint => setting.Hint;
     public string Key => setting.Key;
+    public string SwitchAction => Enabled ? "Выключить" : "Включить";
     public bool IsSwitch => setting.IsSwitch;
     public SettingOption[] Options { get; } = BuildOptions(setting);
+    public string? RecommendationHint => Options.FirstOrDefault(option => option.Recommended) is { } choice
+        ? $"Рекомендуется — {choice.Label}" : null;
     public bool HasOptions => Options.Length > 0;
 
     static SettingOption[] BuildOptions(GameSetting field)
     {
         if (field.Options == null) return [];
         var items = field.Options.OrderBy(pair => pair.Key)
-            .Select(pair => new SettingOption(pair.Key.ToString(CultureInfo.InvariantCulture), pair.Value))
+            .Select(pair => new SettingOption(pair.Key.ToString(CultureInfo.InvariantCulture), pair.Value,
+                field.MatchesRecommendation(pair.Key.ToString(CultureInfo.InvariantCulture))))
             .ToList();
         if (!items.Any(item => SameNumber(item.Value, field.Value)))
             items.Add(new(field.Value, "Значение из файла"));
@@ -62,6 +66,7 @@ internal sealed class SettingRow(GameSetting setting, Action edited) : Observabl
             setting.Value = value;
             Raise();
             Raise(nameof(Enabled));
+            Raise(nameof(SwitchAction));
             Raise(nameof(SelectedOption));
             Raise(nameof(Changed));
             edited();

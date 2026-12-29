@@ -31,6 +31,11 @@ public partial class ConfigEditorWindow : Window
     bool ConfirmSave(Config file, string warning) => Prompt.Show(this, "Сохранить настройки?",
         file.Label, "Сохранить", warning: warning, paths: [file.Path]);
 
+    void RevealFile(object sender, RoutedEventArgs e)
+    {
+        if (model.Ready && model.Current is { } file) ExplorerView.Reveal(this, file.Path);
+    }
+
     void CloseEditor(object sender, RoutedEventArgs e) => Close();
 
     void ChooseFile(object sender, RoutedEventArgs e)

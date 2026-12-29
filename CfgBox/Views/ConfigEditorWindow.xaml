@@ -118,8 +118,12 @@
                     <TextBlock Text="{Binding App}" FontSize="24" FontWeight="SemiBold" Margin="0,3,0,16"/>
                 </StackPanel>
             </DockPanel>
-            <Button Click="ChooseFile" IsEnabled="{Binding CanSelect}" Style="{StaticResource CardButton}"
-                    ToolTip="{Binding Current.Path}" Padding="14,11">
+            <DockPanel>
+                <Button DockPanel.Dock="Right" Style="{StaticResource OutlineButton}" Click="RevealFile"
+                        IsEnabled="{Binding CanSelect}" ToolTip="{Binding Current.Path}" FontSize="13"
+                        Padding="10,9" Margin="10,0,0,0" VerticalAlignment="Center" Content="Открыть в Проводнике"/>
+                <Button Click="ChooseFile" IsEnabled="{Binding CanSelect}" Style="{StaticResource CardButton}"
+                        ToolTip="{Binding Current.Path}" Padding="14,11">
                 <DockPanel>
                     <TextBlock DockPanel.Dock="Right" Text="&#xE70D;" FontFamily="Segoe MDL2 Assets"
                                VerticalAlignment="Center" Margin="12,0,0,0" Foreground="{StaticResource Muted}"/>
@@ -129,7 +133,8 @@
                                    Foreground="{StaticResource Muted}"/>
                     </StackPanel>
                 </DockPanel>
-            </Button>
+                </Button>
+            </DockPanel>
         </StackPanel>
         <TextBlock DockPanel.Dock="Bottom" Text="{Binding Message}" TextWrapping="Wrap" Margin="22,10,22,14" FontSize="13">
             <TextBlock.Style>
@@ -163,8 +168,12 @@
                                     <ComboBox x:Name="Choice" Visibility="Collapsed" Style="{StaticResource SettingChoice}"
                                               ItemsSource="{Binding Options}" DisplayMemberPath="Display"
                                               SelectedItem="{Binding SelectedOption, Mode=TwoWay}" AutomationProperties.Name="{Binding Label}"/>
-                                    <CheckBox x:Name="Flag" IsChecked="{Binding Enabled}" Visibility="Collapsed"
-                                              HorizontalAlignment="Right" AutomationProperties.Name="{Binding Label}"/>
+                                    <StackPanel x:Name="Flag" Visibility="Collapsed" Orientation="Horizontal" HorizontalAlignment="Right">
+                                        <TextBlock Text="{Binding SwitchAction}" Foreground="{StaticResource Ink}" FontSize="13"
+                                                   VerticalAlignment="Center" Margin="0,0,4,0"/>
+                                        <CheckBox IsChecked="{Binding Enabled}"
+                                                        AutomationProperties.Name="{Binding Label}"/>
+                                    </StackPanel>
                                 </Grid>
                                 <StackPanel VerticalAlignment="Center">
                                     <TextBlock x:Name="NameLabel" Text="{Binding Label}" TextWrapping="Wrap" FontWeight="SemiBold"/>
@@ -182,8 +191,17 @@
                                 <Setter TargetName="ControlHost" Property="Width" Value="230"/>
                                 <Setter TargetName="Choice" Property="Visibility" Value="Visible"/>
                             </DataTrigger>
+                            <MultiDataTrigger>
+                                <MultiDataTrigger.Conditions>
+                                    <Condition Binding="{Binding HasOptions}" Value="True"/>
+                                    <Condition Binding="{Binding HasRecommendation}" Value="True"/>
+                                </MultiDataTrigger.Conditions>
+                                <Setter TargetName="HintLabel" Property="Visibility" Value="Visible"/>
+                                <Setter TargetName="HintLabel" Property="Text" Value="{Binding RecommendationHint}"/>
+                            </MultiDataTrigger>
                             <DataTrigger Binding="{Binding IsSwitch}" Value="True">
                                 <Setter TargetName="Input" Property="Visibility" Value="Collapsed"/>
+                                <Setter TargetName="HintLabel" Property="Visibility" Value="Collapsed"/>
                                 <Setter TargetName="Flag" Property="Visibility" Value="Visible"/>
                             </DataTrigger>
                             <DataTrigger Binding="{Binding Changed}" Value="True">

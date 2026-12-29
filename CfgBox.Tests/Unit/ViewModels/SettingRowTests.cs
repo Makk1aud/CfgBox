@@ -12,11 +12,13 @@ public sealed class SettingRowTests
 
         Assert.True(row.IsSwitch);
         Assert.True(row.Enabled);
+        Assert.Equal("Выключить", row.SwitchAction);
         row.Enabled = true;
         Assert.Equal(0, edits);
         row.Enabled = false;
         Assert.True(row.Changed);
         Assert.Equal("0", setting.Value);
+        Assert.Equal("Включить", row.SwitchAction);
         row.Enabled = true;
         Assert.False(row.Changed);
         Assert.Equal(2, edits);
@@ -51,6 +53,7 @@ public sealed class SettingRowTests
 
         row.SelectedOption = row.Options.Single(o => o.Label == "Среднее");
         Assert.Equal("1.75", setting.Validated());
+        Assert.Equal("2", Assert.Single(row.Options, o => o.Recommended).Value);
         Assert.True(row.Optimize());
         Assert.Equal("Низкое", row.SelectedOption?.Label);
         row.SelectedOption = original;
