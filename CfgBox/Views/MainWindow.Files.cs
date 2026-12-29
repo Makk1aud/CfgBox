@@ -20,10 +20,26 @@ public partial class MainWindow
         return menu;
     }
 
+    MenuItem EditorAction(string name) => new()
+    {
+        Header = "Управление конфигами",
+        Style = (Style)FindResource("FileCommand"),
+        Command = model.EditFromExport,
+        CommandParameter = name
+    };
+
+    ContextMenu MissingAppMenu(string name)
+    {
+        var menu = new ContextMenu { Style = (Style)FindResource("FileMenu") };
+        menu.Items.Add(EditorAction(name));
+        return menu;
+    }
+
     ContextMenu GroupMenu(ApplicationViewModel app)
     {
         var toggle = new MenuItem { Command = app.Expand };
         var menu = ApplicationMenu(app.Rows.Select(row => row.File), toggle);
+        if (!app.Incoming && model.HasEditor(app.Name)) menu.Items.Add(EditorAction(app.Name));
         menu.Opened += (_, _) => toggle.Header = app.Expanded ? "Свернуть список файлов" : "Показать файлы";
         return menu;
     }

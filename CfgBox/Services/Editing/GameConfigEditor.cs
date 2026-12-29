@@ -9,6 +9,13 @@ public sealed class GameConfigEditor
     static readonly Lazy<Dictionary<string, FilePattern[]>> Profiles = new(() =>
         SettingsLoader.Read<Dictionary<string, string[]>>("editors.json").ToDictionary(
             pair => pair.Key, pair => pair.Value.Select(name => new FilePattern(name)).ToArray()));
+    sealed record VideoProfile(string App, string Key, Dictionary<string, GameSetting.Rule> Fields);
+    static readonly Lazy<VideoProfile> Video = new(() =>
+    {
+        var profile = SettingsLoader.Read<VideoProfile>("apex-video.json");
+        return profile with { Fields = new(profile.Fields, StringComparer.OrdinalIgnoreCase) };
+    });
+
     static readonly UTF8Encoding Utf8 = new(false, true);
     readonly string text;
     public Config File { get; }
@@ -19,7 +26,9 @@ public sealed class GameConfigEditor
     {
         File = file;
         this.text = text;
-        Settings = GameConfigText.Read(text);
+        var profile = Video.Value;
+        bool video = file.App == profile.App && file.Key.Equals(profile.Key, StringComparison.OrdinalIgnoreCase);
+        Settings = GameConfigText.Read(text, video ? profile.Fields : null);
     }
 
     public static bool Supports(Config file)

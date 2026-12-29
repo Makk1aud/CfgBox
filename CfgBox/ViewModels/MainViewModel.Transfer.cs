@@ -35,6 +35,15 @@ public sealed partial class MainViewModel
         await loadIcons(apps, reset && zip == null);
         var states = await Task.Run(() => files.Select(f => f.App).Distinct()
             .ToDictionary(app => app, local.ActivityLabel));
+        if (reset && zip == null)
+        {
+            try { exportEditors = await Task.Run(() => GameConfigEditor.SupportedApps); }
+            catch (Exception ex) when (ex is IOException or InvalidDataException or UnauthorizedAccessException)
+            {
+                exportEditors = [];
+                Error(ex);
+            }
+        }
         if (reset) imported.Clear();
         if (reset && zip != null) query = "";
         catalog = local;

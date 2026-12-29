@@ -5,6 +5,20 @@ public sealed partial class MainViewModel
     List<DirectoryEntry> editors = [];
     List<object> editorItems = [];
     public bool IsManagement => Current == Page.Management;
+    IReadOnlyList<string> exportEditors = [];
+    public bool HasEditor(string app) => exportEditors.Contains(app);
+    public ItemCommand<string> EditFromExport { get; }
+
+    async Task EditExportAsync(string app)
+    {
+        if (!IsExport || !HasEditor(app) || catalog is not { } local) return;
+        var files = Files.Groups.FirstOrDefault(group => group.Name == app)?.Detected ?? [];
+        var editable = files.Where(GameConfigEditor.Supports).ToList();
+        if (!ui.EditConfig(app, editable)) return;
+        var selected = Files.SelectionKeys();
+        await Present(local, await Task.Run(local.Scan), null, selected);
+    }
+
     public RelayCommand Manage { get; }
     public ItemCommand<DirectoryEntry> OpenEntry { get; }
 

@@ -31,13 +31,15 @@ internal static class GameConfigText
         """^\uFEFF?[ \t]*("?)([\w.]+)\1[ \t]+("?)(-?\d+(?:\.\d+)?)\3[ \t]*(?://[^\r\n]*)?\r?$""",
         RegexOptions.Multiline, TimeSpan.FromSeconds(1));
 
-    internal static IReadOnlyList<GameSetting> Read(string text)
+    internal static IReadOnlyList<GameSetting> Read(string text,
+        IReadOnlyDictionary<string, GameSetting.Rule>? overrides = null)
     {
         var found = new Dictionary<string, GameSetting>(StringComparer.OrdinalIgnoreCase);
         foreach (Match match in Field.Matches(text))
         {
             var key = match.Groups[2].Value;
-            if (!Rules.TryGetValue(key, out var rule)) continue;
+            var rule = overrides?.GetValueOrDefault(key) ?? Rules.GetValueOrDefault(key);
+            if (rule == null) continue;
             var value = match.Groups[4];
             found[key] = new GameSetting(key, value.Value, value.Index, rule);
         }

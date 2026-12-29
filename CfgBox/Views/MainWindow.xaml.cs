@@ -29,6 +29,7 @@ public partial class MainWindow : Window
             {
                 FileRowViewModel row => FileMenu(row),
                 ApplicationViewModel app => GroupMenu(app),
+                DirectoryEntry entry when !entry.Editor && model.HasEditor(entry.Name) => MissingAppMenu(entry.Name),
                 DirectoryEntry entry when entry.Found => ApplicationMenu(entry.Files, new MenuItem
                 {
                     Header = "Настроить", Command = model.OpenEntry, CommandParameter = entry

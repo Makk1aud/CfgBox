@@ -10,6 +10,28 @@ public sealed class ManagementTests
     const string Cs = "Counter-Strike 2";
 
     [Fact]
+    public async Task ExportEditorReturnsToSameSelectionAndQuery()
+    {
+        using var folder = new TestFolder();
+        folder.Write("src", "Saved Games/Respawn/Apex/local/videoconfig.txt", "test");
+        var ui = new Mock<IUserInteraction>(MockBehavior.Strict);
+        ui.Setup(x => x.EditConfig(Apex, It.Is<List<Config>>(f => f.Count == 1))).Returns(true);
+        var model = new MainViewModel(ui.Object, () => folder.Pc("src"), (_, _) => Task.CompletedTask);
+        await model.Scan.ExecuteAsync(null);
+        Assert.True(model.HasEditor(Apex));
+        Assert.True(model.HasEditor(Cs));
+        Assert.False(model.HasEditor("OBS Studio"));
+        model.Query = "апекс";
+        await model.Files.ToggleAll.ExecuteAsync(null);
+        await model.EditFromExport.ExecuteAsync("OBS Studio");
+        await model.EditFromExport.ExecuteAsync(Apex);
+        Assert.True(model.IsExport);
+        Assert.Equal("апекс", model.Query);
+        Assert.Equal(Apex, Assert.Single(model.Files.Selected).App);
+        ui.VerifyAll();
+    }
+
+    [Fact]
     public async Task ManagementOrdersDetectedGamesFirstAndSearchIncludesMissingGames()
     {
         using var folder = new TestFolder();

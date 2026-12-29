@@ -7,6 +7,14 @@ internal sealed class SettingRow(GameSetting setting, Action edited) : Observabl
     public string Hint => setting.Hint;
     public string Key => setting.Key;
     public bool IsSwitch => setting.IsSwitch;
+    public bool HasRecommendation => setting.Recommended != null;
+    public bool Optimize()
+    {
+        if (setting.Recommended is not { } target || setting.MatchesRecommendation(Value)) return false;
+        Value = target;
+        return true;
+    }
+
     public bool Changed => original != Value;
 
     public string Value
@@ -47,6 +55,8 @@ internal sealed class ConfigEditorViewModel : ObservableObject
     public bool Dirty => Rows.Any(row => row.Changed);
     public string Message { get; private set; } = "";
     public bool Error { get; private set; }
+    public bool CanOptimize => Rows.Any(row => row.HasRecommendation);
+    public RelayCommand Optimize { get; }
     public RelayCommand Save { get; }
     public ItemCommand<Config> SelectFile { get; }
 
@@ -57,15 +67,29 @@ internal sealed class ConfigEditorViewModel : ObservableObject
         this.discard = discard;
         this.confirm = confirm;
         Files = files.Where(f => f.App == app && !f.IsCustom && GameConfigEditor.Supports(f)).ToArray();
+        Optimize = new(ApplyRecommendations, () => Ready && CanOptimize);
         Save = new(SaveAsync, () => Ready && Dirty);
         SelectFile = new(SelectAsync);
         if (Files.Length == 0)
             Message = "Нет файлов для редактирования. Запустите игру, сохраните настройки и обновите список.";
     }
 
+    void ApplyRecommendations()
+    {
+        int changed = 0;
+        foreach (var row in Rows)
+            if (row.Optimize()) changed++;
+        Error = false;
+        Message = changed == 0 ? "Рекомендованные значения уже выставлены."
+            : $"Изменено параметров — {changed}. Проверьте подсвеченные строки и нажмите «Сохранить».";
+        Raise(nameof(Message));
+        Raise(nameof(Error));
+    }
+
     void Refresh()
     {
         Raise(string.Empty);
+        Optimize.Notify();
         Save.Notify();
     }
 

@@ -21,8 +21,25 @@
             </DockPanel>
         </Border>
         <StackPanel DockPanel.Dock="Top" Margin="22,20,22,12">
-            <TextBlock Text="ПАРАМЕТРЫ ИГРЫ" FontSize="11" FontWeight="SemiBold" Foreground="{StaticResource Primary}"/>
-            <TextBlock Text="{Binding App}" FontSize="24" FontWeight="SemiBold" Margin="0,3,0,16"/>
+            <DockPanel>
+                <Button DockPanel.Dock="Right" Command="{Binding Optimize}" Content="Оптимизировать"
+                        ToolTip="Применить рекомендации для Apex без записи в файл" VerticalAlignment="Center">
+                    <Button.Style>
+                        <Style TargetType="Button" BasedOn="{StaticResource OutlineButton}">
+                            <Setter Property="Visibility" Value="Collapsed"/>
+                            <Style.Triggers>
+                                <DataTrigger Binding="{Binding CanOptimize}" Value="True">
+                                    <Setter Property="Visibility" Value="Visible"/>
+                                </DataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </Button.Style>
+                </Button>
+                <StackPanel>
+                    <TextBlock Text="ПАРАМЕТРЫ ИГРЫ" FontSize="11" FontWeight="SemiBold" Foreground="{StaticResource Primary}"/>
+                    <TextBlock Text="{Binding App}" FontSize="24" FontWeight="SemiBold" Margin="0,3,0,16"/>
+                </StackPanel>
+            </DockPanel>
             <Button Click="ChooseFile" IsEnabled="{Binding CanSelect}" Style="{StaticResource CardButton}"
                     ToolTip="{Binding Current.Path}" Padding="14,11">
                 <DockPanel>

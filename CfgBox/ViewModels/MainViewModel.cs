@@ -86,6 +86,7 @@ public sealed partial class MainViewModel : ObservableObject
         History = new(path => RunAsync(() => OpenArchive(path)), ConfirmBackupDeletion, Error, createCatalog, this.backupDirectory);
         History.PropertyChanged += (_, e) => { if (e.PropertyName == nameof(History.IsBusy)) BusyChanged(); };
         History.Changed += RefreshBackupCards;
+        EditFromExport = new(name => RunAsync(() => EditExportAsync(name)));
         Manage = new(() => RunAsync(LoadEditors));
         OpenEntry = new(row => RunAsync(() => Activate(row)));
         Scan = new(() => RunAsync(ScanAsync));
