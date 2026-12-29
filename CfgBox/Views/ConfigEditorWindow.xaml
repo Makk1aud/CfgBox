@@ -85,8 +85,10 @@
                                     <CheckBox x:Name="Flag" IsChecked="{Binding Enabled}" Visibility="Collapsed"
                                               HorizontalAlignment="Right" AutomationProperties.Name="{Binding Label}"/>
                                 </Grid>
-                                <StackPanel VerticalAlignment="Center" ToolTip="{Binding Key}">
+                                <StackPanel VerticalAlignment="Center">
                                     <TextBlock x:Name="NameLabel" Text="{Binding Label}" TextWrapping="Wrap" FontWeight="SemiBold"/>
+                                    <TextBlock Text="{Binding Key}" FontFamily="Consolas" FontSize="13" Margin="0,4,0,0"
+                                               Foreground="{StaticResource Muted}" TextWrapping="Wrap"/>
                                     <TextBlock Text="{Binding Hint}" TextWrapping="Wrap" Margin="0,3,0,0" FontSize="12"
                                                Foreground="{StaticResource Muted}"/>
                                 </StackPanel>
