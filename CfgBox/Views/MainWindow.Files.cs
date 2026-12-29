@@ -5,19 +5,27 @@ namespace CfgBox;
 
 public partial class MainWindow
 {
-    void OpenApplicationFolder(object sender, System.Windows.Input.MouseButtonEventArgs e)
+    ContextMenu ApplicationMenu(IEnumerable<Config> files, MenuItem action)
     {
-        if (e.OriginalSource is not DependencyObject source) return;
-        var item = ItemsControl.ContainerFromElement(FileCards, source) as ListBoxItem;
-        IEnumerable<Config>? files = item?.Content switch
+        var menu = new ContextMenu { Style = (Style)FindResource("FileMenu") };
+        var folder = ConfigFolders.Primary(files);
+        menu.Items.Add(new MenuItem
         {
-            ApplicationViewModel app => app.Rows.Select(row => row.File),
-            DirectoryEntry entry when entry.Found => entry.Files,
-            _ => null
-        };
-        if (files == null) return;
-        e.Handled = true;
-        model.RevealFolder.Execute(files);
+            Header = "Перейти к папке конфигов", Icon = FolderIcon(),
+            Style = (Style)FindResource("FileCommand"), IsEnabled = folder != null,
+            ToolTip = folder, Command = model.RevealFolder, CommandParameter = files
+        });
+        action.Style = (Style)FindResource("FileCommand");
+        menu.Items.Add(action);
+        return menu;
+    }
+
+    ContextMenu GroupMenu(ApplicationViewModel app)
+    {
+        var toggle = new MenuItem { Command = app.Expand };
+        var menu = ApplicationMenu(app.Rows.Select(row => row.File), toggle);
+        menu.Opened += (_, _) => toggle.Header = app.Expanded ? "Свернуть список файлов" : "Показать файлы";
+        return menu;
     }
 
     ContextMenu FileMenu(FileRowViewModel row)

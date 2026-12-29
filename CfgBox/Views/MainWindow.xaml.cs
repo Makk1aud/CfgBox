@@ -25,8 +25,17 @@ public partial class MainWindow : Window
         ((ViewFactory)Resources["BackupFactory"]).Create = item =>
             item is BackupCardViewModel backup ? new BackupCard(backup, AppIcon) : null;
         ((ViewFactory)Resources["MenuFactory"]).Create = item =>
-            item is FileRowViewModel row ? FileMenu(row) : null;
-        FileCards.PreviewMouseRightButtonUp += OpenApplicationFolder;
+            item switch
+            {
+                FileRowViewModel row => FileMenu(row),
+                ApplicationViewModel app => GroupMenu(app),
+                DirectoryEntry entry when entry.Found => ApplicationMenu(entry.Files, new MenuItem
+                {
+                    Header = "Настроить", Command = model.OpenEntry, CommandParameter = entry
+                }),
+                _ => null
+            };
+
         DataContext = model;
         model.ScrollRequested += ScrollTo;
         model.PropertyChanged += (_, args) =>

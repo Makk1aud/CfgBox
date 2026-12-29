@@ -15,7 +15,8 @@
         </StackPanel>
     </DataTemplate>
     <DataTemplate DataType="{x:Type vm:DirectoryEntry}">
-        <Button Command="{Binding DataContext.OpenEntry, RelativeSource={RelativeSource AncestorType=Window}}"
+        <Button ContextMenu="{Binding Converter={StaticResource MenuFactory}}"
+                Command="{Binding DataContext.OpenEntry, RelativeSource={RelativeSource AncestorType=Window}}"
                 CommandParameter="{Binding}" HorizontalContentAlignment="Stretch" Padding="6,11,16,11"
                 Margin="0,0,0,6" BorderThickness="1" BorderBrush="{StaticResource Hairline}">
             <Button.Style>
@@ -69,7 +70,7 @@
         </Style.Triggers>
     </Style>
     <DataTemplate DataType="{x:Type vm:ApplicationViewModel}">
-        <Border>
+        <Border ContextMenu="{Binding Converter={StaticResource MenuFactory}}">
             <Border.Style>
                 <Style TargetType="Border" BasedOn="{StaticResource AppFrame}">
                     <Setter Property="CornerRadius" Value="10"/>
