@@ -1,0 +1,37 @@
+[
+  {
+    "app": "Apex Legends",
+    "name": "Производительность",
+    "description": "Рекомендации из редактора Apex для теней, частиц, сглаживания и режима экрана.",
+    "file": "videoconfig.txt",
+    "useRecommended": true,
+    "values": {}
+  },
+  {
+    "app": "Apex Legends",
+    "name": "Чёткая картинка",
+    "description": "Фильтрация текстур 8×, высокая детализация текстур, средняя дальность моделей. Без тумана и сглаживания.",
+    "file": "videoconfig.txt",
+    "values": {
+      "setting.mat_forceaniso": 8,
+      "setting.mat_picmip": 0,
+      "setting.r_lod_switch_scale": 1,
+      "setting.volumetric_fog": 0,
+      "setting.mat_antialias_mode": 0
+    }
+  },
+  {
+    "app": "Counter-Strike 2",
+    "name": "Компактный прицел",
+    "description": "Короткие тонкие линии и небольшой зазор в центре.",
+    "file": "cs2_user_convars_{number}_slot{number}.vcfg",
+    "values": { "cl_crosshairsize": 2, "cl_crosshairgap": -2, "cl_crosshairthickness": 0.5 }
+  },
+  {
+    "app": "Counter-Strike 2",
+    "name": "Заметный прицел",
+    "description": "Более длинные и толстые линии для лучшей видимости на ярком фоне.",
+    "file": "cs2_user_convars_{number}_slot{number}.vcfg",
+    "values": { "cl_crosshairsize": 4, "cl_crosshairgap": 0, "cl_crosshairthickness": 1 }
+  }
+]

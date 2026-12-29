@@ -34,10 +34,12 @@ internal sealed class ConfigField
         this.rule = rule;
     }
 
-    internal string Validated()
+    internal string Validated() => Validate(Value);
+
+    internal string Validate(string value)
     {
         const NumberStyles style = NumberStyles.AllowLeadingSign | NumberStyles.AllowDecimalPoint;
-        var input = Value.Trim().Replace(',', '.');
+        var input = value.Trim().Replace(',', '.');
         if (input.Length > 20 || !decimal.TryParse(input, style, CultureInfo.InvariantCulture, out var number))
             throw new InvalidDataException($"«{Label}» — введите число.");
         if (rule.Integer && !decimal.IsInteger(number))

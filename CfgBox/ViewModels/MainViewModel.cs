@@ -2,7 +2,7 @@ using System.IO;
 
 namespace CfgBox;
 
-public enum Page { Export, Import, History, Management }
+public enum Page { Export, Import, History, Management, Presets }
 
 public sealed partial class MainViewModel : ObservableObject
 {
@@ -21,6 +21,18 @@ public sealed partial class MainViewModel : ObservableObject
     readonly Func<string> backupDirectory;
     string BackupDir => backupDirectory();
     public Page Current { get; private set; }
+    public bool IsPresets => Current == Page.Presets;
+    public PresetLibraryViewModel Library { get; } = new(new BundledPresetSource(), new ServerPresetSource());
+    public RelayCommand Presets { get; }
+
+    async Task LoadPresets()
+    {
+        var files = await Task.Run(() => createCatalog().Scan());
+        await Library.LoadAsync(files);
+        await loadIcons(Library.Apps.Select(app => app.Name), false);
+        Navigate(Page.Presets, null);
+    }
+
     public bool IsHistory => Current == Page.History;
     public bool IsImport => Current == Page.Import;
     public bool IsExport => Current == Page.Export;
@@ -28,14 +40,16 @@ public sealed partial class MainViewModel : ObservableObject
     public bool Ready => !IsBusy;
     public string Title => Current switch
     {
+        Page.Presets => "Пользовательские конфиги",
         Page.Management => "Управление конфигами",
         Page.Export => "Экспорт настроек",
         Page.Import => "Импорт настроек",
         _ => "Резервные копии"
     };
-    public string Hint => IsManagement ? "Выберите игру, чтобы изменить её настройки" :
+    public string Hint => IsPresets ? "Выберите приложение и набор настроек для просмотра" :
+        IsManagement ? "Выберите игру, чтобы изменить её настройки" :
         IsHistory ? "Сохранённые версии" : Path.GetFileName(archive) ?? "Локальные настройки";
-    public string? HintPath => IsHistory ? BackupDir : archive;
+    public string? HintPath => IsPresets ? null : IsHistory ? BackupDir : archive;
     public string SecondaryLabel => IsImport ? "Другой архив" : "Обновить";
     public string ActionLabel => IsImport ? "Импортировать" : "Создать архив";
     public string Note => IsImport ? "Перед заменой сохраним копию текущих файлов." : "Архив ZIP без шифрования.";
@@ -87,6 +101,7 @@ public sealed partial class MainViewModel : ObservableObject
         History.PropertyChanged += (_, e) => { if (e.PropertyName == nameof(History.IsBusy)) BusyChanged(); };
         History.Changed += RefreshBackupCards;
         EditFromExport = new(name => RunAsync(() => EditExportAsync(name)));
+        Presets = new(() => RunAsync(LoadPresets));
         Manage = new(() => RunAsync(LoadEditors));
         OpenEntry = new(row => RunAsync(() => Activate(row)));
         Scan = new(() => RunAsync(ScanAsync));
@@ -118,6 +133,7 @@ public sealed partial class MainViewModel : ObservableObject
 
     RelayCommand CurrentCommand => Current switch
     {
+        Page.Presets => Presets,
         Page.Management => Manage,
         Page.History => Backups,
         Page.Import => Open,
@@ -188,7 +204,7 @@ public sealed partial class MainViewModel : ObservableObject
         Transfer.Notify();
     }
 
-    bool ShouldRefreshActivity => !checking && Ready && !IsHistory;
+    bool ShouldRefreshActivity => !checking && Ready && !IsHistory && !IsPresets;
 
     public async Task RefreshActivity()
     {

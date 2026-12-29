@@ -59,6 +59,18 @@ internal sealed class SettingRow(ConfigField setting, Action edited) : Observabl
         }
     }
 
+    internal string? PresetValue(ConfigPreset preset)
+    {
+        if (preset.Values.TryGetValue(Key, out var number))
+            return setting.Validate(number.ToString(CultureInfo.InvariantCulture));
+        return preset.UseRecommended ? setting.Recommended : null;
+    }
+
+    internal void Preview(string target)
+    {
+        if (!SameNumber(Value, target)) Value = target;
+    }
+
     public bool HasRecommendation => setting.Recommended != null;
     public bool Optimize()
     {
@@ -105,6 +117,7 @@ internal sealed class SettingRow(ConfigField setting, Action edited) : Observabl
 
 internal sealed class ConfigEditorViewModel : ObservableObject
 {
+    readonly ConfigPreset? preset;
     readonly Func<bool> discard;
     readonly Func<Config, string, bool> confirm;
     readonly ConfigEditorService service;
@@ -126,9 +139,10 @@ internal sealed class ConfigEditorViewModel : ObservableObject
     public ItemCommand<Config> SelectFile { get; }
 
     internal ConfigEditorViewModel(string app, List<Config> files,
-        Func<bool> discard, Func<Config, string, bool> confirm, ConfigEditorService? service = null)
+        Func<bool> discard, Func<Config, string, bool> confirm, ConfigEditorService? service = null, ConfigPreset? preset = null)
     {
         App = app;
+        this.preset = preset;
         this.discard = discard;
         this.service = service ?? ConfigEditorService.Default;
         this.confirm = confirm;
@@ -192,7 +206,21 @@ internal sealed class ConfigEditorViewModel : ObservableObject
     Task SelectAsync(Config file)
     {
         if (!Files.Contains(file) || !CanClose()) return Task.CompletedTask;
-        return RunAsync(() => LoadAsync(file), "Читаем настройки…");
+        return RunAsync(async () =>
+        {
+            await LoadAsync(file);
+            if (preset != null) PreviewPreset(preset);
+        }, "Читаем настройки…");
+    }
+
+    void PreviewPreset(ConfigPreset profile)
+    {
+        var changes = Rows.Select(row => (Row: row, Value: row.PresetValue(profile)))
+            .Where(item => item.Value != null).ToList();
+        foreach (var item in changes) item.Row.Preview(item.Value!);
+        if (changes.Count == 0) Message = "В файле нет параметров этого конфига.";
+        else if (!Dirty) Message = "Параметры уже совпадают с выбранным конфигом.";
+        else Message = $"«{profile.Name}» · Изменено параметров — {Rows.Count(row => row.Changed)}. Проверьте и сохраните.";
     }
 
     async Task LoadAsync(Config file)

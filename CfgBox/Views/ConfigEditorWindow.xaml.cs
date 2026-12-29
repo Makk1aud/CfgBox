@@ -10,10 +10,10 @@ public partial class ConfigEditorWindow : Window
     readonly ConfigEditorViewModel model;
     public bool Saved => model.Saved;
 
-    public ConfigEditorWindow(string app, List<Config> files)
+    public ConfigEditorWindow(string app, List<Config> files, ConfigPreset? preset = null)
     {
         InitializeComponent();
-        model = new ConfigEditorViewModel(app, files, ConfirmDiscard, ConfirmSave);
+        model = new ConfigEditorViewModel(app, files, ConfirmDiscard, ConfirmSave, preset: preset);
         DataContext = model;
         MaxHeight = SystemParameters.WorkArea.Height * .9;
         SourceInitialized += (_, _) => Prompt.DarkTitleBar(this);

@@ -4,7 +4,7 @@ namespace CfgBox;
 
 public sealed partial class MainViewModel
 {
-    bool KeepExportSelection => IsExport || (IsManagement && Files.Groups.All(group => !group.Incoming));
+    bool KeepExportSelection => IsExport || ((IsManagement || IsPresets) && Files.Groups.All(group => !group.Incoming));
 
     async Task ScanAsync()
     {

@@ -67,6 +67,12 @@
                             <TextBlock Text="Управление" VerticalAlignment="Center"/>
                         </StackPanel>
                     </Button>
+                    <Button x:Name="PresetsTab" Style="{StaticResource Nav}" Command="{Binding Presets}" Margin="0,0,0,5">
+                        <StackPanel Orientation="Horizontal">
+                            <Path Style="{StaticResource Glyph}" Data="M2 5 L10 1 18 5 10 9 Z M2 10 L10 14 18 10 M2 15 L10 19 18 15"/>
+                            <TextBlock Text="Пользовательские&#10;конфиги" VerticalAlignment="Center"/>
+                        </StackPanel>
+                    </Button>
                     <Button x:Name="HistoryTab" Style="{StaticResource Nav}" Command="{Binding Backups}">
                         <StackPanel Orientation="Horizontal">
                             <Path Style="{StaticResource Glyph}" Data="M2 9 A8 8 0 1 1 4 15 M2 4 V9 H7 M10 5 V10 L14 13"/>
@@ -101,7 +107,7 @@
                     </Button>
                     <StackPanel>
                         <TextBlock x:Name="Heading" Text="{Binding Title}" FontFamily="{StaticResource DisplayFont}"
-                                   FontSize="28" FontWeight="SemiBold"/>
+                                   FontSize="28" FontWeight="SemiBold" TextWrapping="Wrap"/>
                         <TextBlock x:Name="Hint" Text="{Binding Hint}" ToolTip="{Binding HintPath}" TextTrimming="CharacterEllipsis" FontSize="13"
                                    Foreground="{StaticResource Muted}" Margin="0,6,0,0"/>
                     </StackPanel>
@@ -111,13 +117,17 @@
                          Foreground="{StaticResource Primary}" Background="{StaticResource Canvas}"
                          BorderThickness="0" Visibility="{Binding IsBusy, Converter={StaticResource Visible}}"/>
             <vm:SearchBox x:Name="SearchHost" Grid.Row="1" Margin="28,0" Query="{Binding Query}"/>
-            <DockPanel Grid.Row="2" Margin="28,0,28,3" Height="40">
+            <DockPanel x:Name="ListToolbar" Grid.Row="2" Margin="28,0,28,3" Height="40">
                 <Button x:Name="SelectAll" Content="{Binding Files.SelectLabel}" DockPanel.Dock="Right" Style="{StaticResource LinkButton}" Command="{Binding Files.ToggleAll}" Padding="8,0,0,0"/>
                 <Button x:Name="AddFiles" Visibility="{Binding IsExport, Converter={StaticResource Visible}}" DockPanel.Dock="Right" Style="{StaticResource LinkButton}"
                         Command="{Binding Add}" Padding="8,0" Margin="0,0,10,0" Foreground="{StaticResource Primary}"
                         Content="＋ Добавить" ToolTip="Добавить файлы или папку в «Мои файлы» или к приложению"/>
                 <TextBlock x:Name="Count" Text="{Binding CountText}" FontSize="13" Foreground="{StaticResource Muted}" VerticalAlignment="Center"/>
             </DockPanel>
+            <ContentControl Grid.Row="1" Grid.RowSpan="3" Margin="28,0,28,18"
+                            Visibility="{Binding IsPresets, Converter={StaticResource Visible}}"
+                            Content="{Binding Library}" ContentTemplate="{StaticResource PresetLibrary}"
+                            HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch"/>
             <ListBox x:Name="FileCards" Grid.Row="3" ItemsSource="{Binding VisibleItems}"
                      Background="Transparent" BorderThickness="0" Padding="0" ScrollViewer.CanContentScroll="True"
                      ScrollViewer.HorizontalScrollBarVisibility="Disabled" ScrollViewer.VerticalScrollBarVisibility="Auto"

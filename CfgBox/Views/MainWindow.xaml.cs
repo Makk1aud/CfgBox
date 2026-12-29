@@ -19,6 +19,7 @@ public partial class MainWindow : Window
             item switch
             {
                 ApplicationViewModel app => AppIcon(app.Name),
+                PresetApplication preset => AppIcon(preset.Name, 28, !preset.Found),
                 DirectoryEntry row => AppIcon(row.Name, 36, muted: !row.Found),
                 _ => null
             };
@@ -37,6 +38,11 @@ public partial class MainWindow : Window
                 _ => null
             };
 
+        model.Library.PreviewRequested += card =>
+        {
+            var dialog = new ConfigEditorWindow(card.Preset.App, card.Files, card.Preset) { Owner = this };
+            dialog.ShowDialog();
+        };
         DataContext = model;
         model.ScrollRequested += ScrollTo;
         model.PropertyChanged += (_, args) =>
@@ -72,12 +78,13 @@ public partial class MainWindow : Window
     {
         var active = model.Current switch
         {
+            Page.Presets => PresetsTab,
             Page.Management => ManagementTab,
             Page.History => HistoryTab,
             Page.Import => ImportTab,
             _ => ExportTab
         };
-        foreach (var tab in new[] { ExportTab, ImportTab, ManagementTab, HistoryTab })
+        foreach (var tab in new[] { ExportTab, ImportTab, ManagementTab, PresetsTab, HistoryTab })
         {
             if (tab == active)
             {
@@ -93,6 +100,8 @@ public partial class MainWindow : Window
         SecondaryIcon.Data = (System.Windows.Media.Geometry)FindResource(model.IsImport ? "Folder" : "Refresh");
         ActionIcon.Data = (System.Windows.Media.Geometry)FindResource(model.IsImport ? "Download" : "Upload");
         Hint.FontFamily = model.IsImport ? new System.Windows.Media.FontFamily("Consolas") : FontFamily;
-        Footer.Visibility = SelectAll.Visibility = model.IsHistory || model.IsManagement ? Visibility.Collapsed : Visibility.Visible;
+        var listVisibility = model.IsPresets ? Visibility.Collapsed : Visibility.Visible;
+        SearchHost.Visibility = ListToolbar.Visibility = FileCards.Visibility = NoMatches.Visibility = listVisibility;
+        Footer.Visibility = SelectAll.Visibility = model.IsExport || model.IsImport ? Visibility.Visible : Visibility.Collapsed;
     }
 }
