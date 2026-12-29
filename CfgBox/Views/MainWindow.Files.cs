@@ -5,6 +5,21 @@ namespace CfgBox;
 
 public partial class MainWindow
 {
+    void OpenApplicationFolder(object sender, System.Windows.Input.MouseButtonEventArgs e)
+    {
+        if (e.OriginalSource is not DependencyObject source) return;
+        var item = ItemsControl.ContainerFromElement(FileCards, source) as ListBoxItem;
+        IEnumerable<Config>? files = item?.Content switch
+        {
+            ApplicationViewModel app => app.Rows.Select(row => row.File),
+            DirectoryEntry entry when entry.Found => entry.Files,
+            _ => null
+        };
+        if (files == null) return;
+        e.Handled = true;
+        model.RevealFolder.Execute(files);
+    }
+
     ContextMenu FileMenu(FileRowViewModel row)
     {
         var file = row.File;

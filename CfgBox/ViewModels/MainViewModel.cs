@@ -69,6 +69,7 @@ public sealed partial class MainViewModel : ObservableObject
     public ItemCommand<string> AddFiles { get; }
     public ItemCommand<string> AddFolder { get; }
     public ItemCommand<Config> Choose { get; }
+    public ItemCommand<IEnumerable<Config>> RevealFolder { get; }
     public ItemCommand<Config> Reveal { get; }
     public ItemCommand<Config> Forget { get; }
     public ItemCommand<Config> ForgetFolder { get; }
@@ -103,6 +104,10 @@ public sealed partial class MainViewModel : ObservableObject
         AddFiles = new(name => RunAsync(() => Attach(new(name, false))));
         AddFolder = new(name => RunAsync(() => Attach(new(name, true))));
         Choose = new(file => RunAsync(() => ChangeDestination(file)));
+        RevealFolder = new(files =>
+        {
+            if (ConfigFolders.Primary(files) is { } folder) ui.Reveal(folder);
+        });
         Reveal = new(file => ui.Reveal(file.Path));
         Forget = new(file => RunAsync(() => RemoveEntry(file, false)));
         ForgetFolder = new(file => RunAsync(() => RemoveEntry(file, true)));

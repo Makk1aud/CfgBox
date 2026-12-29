@@ -7,7 +7,7 @@ internal sealed class BuiltInDiscovery
 {
     readonly Dictionary<string, List<Mapping>> mappings = [];
 
-    sealed record Mapping(string Root, ConfigRule Rule, FilePattern Pattern, bool Companion = false);
+    sealed record Mapping(string Root, ConfigRule Rule, FilePattern Pattern, bool HasDirectory, bool Companion = false);
 
     readonly string[] libraries;
     readonly IDiscoveryFiles disk;
@@ -30,9 +30,9 @@ internal sealed class BuiltInDiscovery
             if (root == null) continue;
             foreach (var rule in location.Files)
             {
-                rules.Add(new(root, rule, new FilePattern(rule.Key)));
+                rules.Add(new(root, rule, new FilePattern(rule.Key), location.Directory.Length > 0));
                 if (rule.Companion != null)
-                    rules.Add(new(root, rule, new FilePattern(rule.Key + rule.Companion), Companion: true));
+                    rules.Add(new(root, rule, new FilePattern(rule.Key + rule.Companion), location.Directory.Length > 0, Companion: true));
             }
         }
         return rules;
@@ -117,7 +117,10 @@ internal sealed class BuiltInDiscovery
         var path = ResolveFilePath(mapping, parts);
         if (path == null) return null;
         matched = mapping;
-        return new Config(app, key, FormatLabel(mapping, parts), path, 0);
+        return new Config(app, key, FormatLabel(mapping, parts), path, 0)
+        {
+            ConfigRoot = mapping.HasDirectory ? mapping.Root : Path.GetDirectoryName(path)
+        };
     }
 
     private static bool MatchesKey(FilePattern pattern, string[] parts)

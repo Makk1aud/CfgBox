@@ -13,7 +13,8 @@ public static class Archive
     static Config DescribeItem(Item item, Catalog catalog)
     {
         var local = catalog.Resolve(item.App, item.Key);
-        return new Config(item.App, item.Key, local?.Label ?? item.Key, local?.Path ?? "", item.Size);
+        return new Config(item.App, item.Key, local?.Label ?? item.Key, local?.Path ?? "", item.Size)
+            { ConfigRoot = local?.ConfigRoot };
     }
 
     // Only fully verified previews carry the hash required for import.

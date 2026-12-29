@@ -30,7 +30,7 @@ public partial class MainWindow : IUserInteraction
         {
             bool exists = File.Exists(path);
             var target = path;
-            if (!exists)
+            if (!exists && !Directory.Exists(path))
             {
                 var folder = Directory.GetParent(path);
                 while (folder != null && !folder.Exists) folder = folder.Parent;

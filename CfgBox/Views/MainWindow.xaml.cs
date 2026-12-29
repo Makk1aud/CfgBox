@@ -26,6 +26,7 @@ public partial class MainWindow : Window
             item is BackupCardViewModel backup ? new BackupCard(backup, AppIcon) : null;
         ((ViewFactory)Resources["MenuFactory"]).Create = item =>
             item is FileRowViewModel row ? FileMenu(row) : null;
+        FileCards.PreviewMouseRightButtonUp += OpenApplicationFolder;
         DataContext = model;
         model.ScrollRequested += ScrollTo;
         model.PropertyChanged += (_, args) =>
