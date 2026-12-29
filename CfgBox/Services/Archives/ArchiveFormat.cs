@@ -138,9 +138,12 @@ internal static class ArchiveFormat
         return files;
     }
 
-    internal static void Visit(string zip, Func<Item, FileStream?>? stage = null, Action<Item>? verified = null)
+    internal static void Visit(string zip, Func<Item, Stream?>? stage = null, Action<Item>? verified = null,
+        IArchiveFiles? storage = null)
     {
-        using var archive = ZipFile.OpenRead(zip);
+        storage ??= DiskArchiveFiles.Instance;
+        using var source = storage.OpenRead(zip);
+        using var archive = new ZipArchive(source, ZipArchiveMode.Read, leaveOpen: true);
         var files = ReadIndex(archive);
         for (int i = 0; i < files.Count; i++)
         {
@@ -152,7 +155,7 @@ internal static class ArchiveFormat
             var digest = CopyAndHash(input, output ?? Stream.Null, item.Size);
             if (!Same(digest, item.Sha256))
                 throw new InvalidDataException($"Файл повреждён: {item.Key}");
-            output?.Flush(true);
+            if (output != null) storage.FlushToDisk(output);
             verified?.Invoke(item);
         }
     }

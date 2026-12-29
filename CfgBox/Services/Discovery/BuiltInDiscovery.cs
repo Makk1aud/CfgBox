@@ -10,9 +10,12 @@ internal sealed class BuiltInDiscovery
     sealed record Mapping(string Root, ConfigRule Rule, FilePattern Pattern, bool Companion = false);
 
     readonly string[] libraries;
+    readonly IDiscoveryFiles disk;
 
-    internal BuiltInDiscovery(IEnumerable<AppDefinition> apps, Dictionary<string, string> roots, string[] libraries)
+    internal BuiltInDiscovery(IEnumerable<AppDefinition> apps, Dictionary<string, string> roots, string[] libraries,
+        IDiscoveryFiles? disk = null)
     {
+        this.disk = disk ?? new DiscoveryFiles();
         this.libraries = libraries;
         foreach (var app in apps)
             mappings[app.Name] = BuildMappings(app, roots);
@@ -39,7 +42,7 @@ internal sealed class BuiltInDiscovery
     {
         var relative = Native(location.Directory);
         if (location.Root == "SteamLibrary")
-            return SteamLocator.FindLibraryPath(libraries, relative, Directory.Exists);
+            return disk.LibraryDirectory(libraries, relative);
 
         var root = roots[location.Root];
         return Path.IsPathFullyQualified(root) ? Path.Combine(root, relative) : null;
@@ -57,15 +60,14 @@ internal sealed class BuiltInDiscovery
             if (file == null || !seen.Add(file.Path)) continue;
             try
             {
-                var info = new FileInfo(file.Path);
-                if (info.Exists) files.Add(file with { Size = info.Length });
+                if (disk.Length(file.Path) is long size) files.Add(file with { Size = size });
             }
             catch (Exception ex) when (Unavailable(ex)) { }
         }
         return files;
     }
 
-    static IEnumerable<string> Enumerate(FilePattern pattern, string folder, int index)
+    IEnumerable<string> Enumerate(FilePattern pattern, string folder, int index)
     {
         var part = pattern.Parts[index];
         if (part == FilePattern.ModToken)
@@ -74,7 +76,7 @@ internal sealed class BuiltInDiscovery
             yield break;
         }
         bool leaf = index == pattern.Parts.Length - 1;
-        IEnumerable<string> names = part.Contains('{') ? Children(folder, !leaf) : [part];
+        IEnumerable<string> names = part.Contains('{') ? disk.Children(folder, !leaf) : [part];
         foreach (var name in names)
         {
             if (!SafeName(name) || !pattern.Matches(index, name)) continue;
@@ -85,12 +87,12 @@ internal sealed class BuiltInDiscovery
         }
     }
 
-    static IEnumerable<string> EnumerateMods(string folder, string prefix = "")
+    IEnumerable<string> EnumerateMods(string folder, string prefix = "")
     {
-        foreach (var name in Children(folder, directories: false))
+        foreach (var name in disk.Children(folder, directories: false))
             if (FilePattern.IsMod(name)) yield return prefix + name;
 
-        foreach (var child in Children(folder, directories: true))
+        foreach (var child in disk.Children(folder, directories: true))
         {
             if (!SafeName(child) || prefix.Length + child.Length >= 512) continue;
             foreach (var file in EnumerateMods(Path.Combine(folder, child), prefix + child + "/"))
@@ -127,7 +129,7 @@ internal sealed class BuiltInDiscovery
         return true;
     }
 
-    private static string? ResolveFilePath(Mapping mapping, string[] parts)
+    private string? ResolveFilePath(Mapping mapping, string[] parts)
     {
         var path = mapping.Root;
         for (int i = 0; i < parts.Length; i++)
@@ -135,9 +137,9 @@ internal sealed class BuiltInDiscovery
             path = Path.Combine(path, parts[i]);
             if (i >= mapping.Pattern.FixedCount || mapping.Pattern.Parts[i] != "{account}") continue;
             // Never create a Steam account directory from an archive.
-            if (!PlainPath(path) || !Directory.Exists(path)) return null;
+            if (!disk.PlainPath(path) || !disk.DirectoryExists(path)) return null;
         }
-        return PlainPath(path) && !Directory.Exists(path) ? path : null;
+        return disk.PlainPath(path) && !disk.DirectoryExists(path) ? path : null;
     }
 
     private static string FormatLabel(Mapping mapping, string[] parts)
@@ -169,8 +171,7 @@ internal sealed class BuiltInDiscovery
             var backup = Resolve(file.App, file.Key + suffix, out var companion);
             if (backup == null || !IsCompanionOf(companion, match))
                 throw new IOException($"Не удалось проверить резервный файл для {file.Label}.");
-            var info = new FileInfo(backup.Path);
-            if (info.Exists) result.Add(backup with { Size = info.Length });
+            if (disk.Length(backup.Path) is long size) result.Add(backup with { Size = size });
         }
         return result;
     }

@@ -1,5 +1,4 @@
 using System.IO;
-using System.IO.Compression;
 using static CfgBox.ArchiveFormat;
 using static CfgBox.FileTransaction;
 
@@ -7,28 +6,30 @@ namespace CfgBox;
 
 public sealed class ImportService(Catalog catalog, string backupDir)
 {
-    public ImportPlan CreatePlan(string zip, IEnumerable<Config> selected)
+    public ImportPlan CreatePlan(string zip, IEnumerable<Config> selected) =>
+        CreatePlan(zip, selected, new ImportPreview(catalog));
+
+    internal static ImportPlan CreatePlan(string zip, IEnumerable<Config> selected, IImportPreview preview)
     {
         var files = selected.ToArray();
         if (files.Length is 0 or > CountLimit)
             throw new InvalidDataException($"Выберите от 1 до {CountLimit} файлов для импорта.");
 
         var source = Path.GetFullPath(zip);
-        using var archive = ZipFile.OpenRead(source);
-        var index = ReadIndex(archive).ToDictionary(item => (item.App, item.Key));
+        var index = preview.ReadEntries(source).ToDictionary(item => (item.App, item.Key));
         var paths = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         foreach (var file in files)
         {
             if (!index.Remove((file.App, file.Key), out var item))
                 throw new InvalidDataException($"Файл отсутствует в архиве или выбран дважды: {file.Key}");
             CheckEntry(file, item);
-            var resolved = catalog.Resolve(file.App, file.Key);
+            var resolved = preview.Resolve(file.App, file.Key);
             CheckPath(file, resolved);
             if (Same(file.Path, source) || !paths.Add(file.Path))
                 throw new InvalidDataException($"Совпадение путей: {file.Path}");
         }
 
-        return new ImportPlan(source, files, catalog.RunningWarning(files));
+        return new ImportPlan(source, files, preview.RunningWarning(files), preview);
     }
 
     public string? Execute(ImportPlan plan, bool approveCustomFiles = false)

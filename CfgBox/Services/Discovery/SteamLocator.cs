@@ -1,60 +1,68 @@
 using System.IO;
-using Microsoft.Win32;
-
 using static CfgBox.DiscoveryPaths;
 
 namespace CfgBox;
 
-internal static class SteamLocator
+internal sealed class SteamLocator(ISteamEnvironment environment)
 {
-    internal static bool IsInstallationDirectory(string path)
+    static readonly SteamLocator Default = new(new SteamEnvironment());
+
+    internal static string FindSteam() => Default.Installation();
+    internal static string? FindSteamFile(string relative) => Default.LocateFile(relative);
+    internal static IEnumerable<string> SteamLibraries(string steam) =>
+        Default.Libraries(steam);
+
+    internal static string? FindLibraryPath(IEnumerable<string> libraries, string relative, Func<string, bool> exists) =>
+        Default.FirstMatch(libraries, relative, exists);
+
+    bool IsInstallationDirectory(string path)
     {
         if (!Path.IsPathFullyQualified(path)) return false;
-        return PlainPath(Path.GetFullPath(path)) && Directory.Exists(path);
+        return environment.PlainPath(Path.GetFullPath(path)) && environment.DirectoryExists(path);
     }
 
-    internal static string FindSteam()
+    internal string Installation()
     {
-        var settings = SettingsLoader.Paths.Steam;
+        var settings = environment.Settings;
         foreach (var (key, name) in settings.Registry)
         {
             try
             {
-                if (Registry.GetValue(key, name, null) is string path && IsInstallationDirectory(path))
+                if (environment.RegistryValue(key, name) is string path && IsInstallationDirectory(path))
                     return path;
             }
             catch (Exception ex) when (Unavailable(ex)) { }
         }
-        return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFilesX86), settings.Fallback);
+        return Path.Combine(environment.ProgramFiles, settings.Fallback);
     }
 
-    internal static string? FindSteamFile(string relative) =>
-        SafeRelative(relative) ? FindLibraryPath(SteamLibraries(FindSteam()), Native(relative), File.Exists) : null;
+    internal string? LocateFile(string relative) =>
+        SafeRelative(relative) ? FirstMatch(Libraries(Installation()), Native(relative), environment.FileExists) : null;
 
-    internal static string? FindLibraryPath(IEnumerable<string> libraries, string relative, Func<string, bool> exists)
+    string? FirstMatch(IEnumerable<string> libraries, string relative, Func<string, bool> exists)
     {
         foreach (var library in libraries)
         {
             var candidate = Path.GetFullPath(Path.Combine(library, relative));
-            if (PlainPath(candidate) && exists(candidate)) return candidate;
+            if (environment.PlainPath(candidate) && exists(candidate)) return candidate;
         }
         return null;
     }
 
-    internal static IEnumerable<string> SteamLibraries(string steam)
+    internal IEnumerable<string> Libraries(string steam)
     {
         yield return steam;
         foreach (var folder in AdditionalLibraries(steam)) yield return folder;
     }
 
-    internal static List<string> AdditionalLibraries(string steam)
+    List<string> AdditionalLibraries(string steam)
     {
         var folders = new List<string>();
-        var vdf = Path.Combine(steam, Native(SettingsLoader.Paths.Steam.Libraries));
-        if (!PlainPath(vdf)) return folders;
+        var vdf = Path.Combine(steam, Native(environment.Settings.Libraries));
+        if (!environment.PlainPath(vdf)) return folders;
         try
         {
-            foreach (var line in File.ReadLines(vdf))
+            foreach (var line in environment.ReadLines(vdf))
             {
                 var fields = line.Split('"');
                 if (fields.Length < 5 || fields[1] != "path") continue;

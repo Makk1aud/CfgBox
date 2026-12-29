@@ -9,106 +9,114 @@ internal static class FileTransaction
     // Staged is absent on deletion. Original is absent when creating a new file.
     internal record Change(Config File, string? Staged, string? Original, string? ImportedHash = null);
 
-    static string HashLocal(Config file)
+    static string HashLocal(Config file, IArchiveFiles storage)
     {
-        using var input = File.OpenRead(file.Path);
+        using var input = storage.OpenRead(file.Path);
         var size = input.Length;
         new SizeBudget().Add(file.App, file.Key, size);
         return CopyAndHash(input, Stream.Null, size);
     }
 
-    internal static void DeleteTemporary(string path)
+    internal static void DeleteTemporary(string path, IArchiveFiles? storage = null)
     {
-        try { File.Delete(path); }
+        storage ??= DiskArchiveFiles.Instance;
+        try { storage.Delete(path); }
         catch (IOException) { }
         catch (UnauthorizedAccessException) { }
     }
 
-    internal static FileStream StageFile(Config file, string importedHash, List<Change> changes)
+    internal static Stream StageFile(Config file, string importedHash, List<Change> changes,
+        IArchiveFiles? storage = null)
     {
+        storage ??= DiskArchiveFiles.Instance;
         var folder = Path.GetDirectoryName(file.Path)!;
-        Directory.CreateDirectory(folder);
+        storage.CreateDirectory(folder);
         var staged = Path.Combine(folder, Path.GetRandomFileName());
-        var output = new FileStream(staged, FileMode.CreateNew, FileAccess.Write);
+        var original = storage.Exists(file.Path) ? staged + ".old" : null;
+        var output = storage.CreateNew(staged);
         // Register immediately so the caller also cleans up failed writes.
-        changes.Add(new Change(file, staged, File.Exists(file.Path) ? staged + ".old" : null, importedHash));
+        changes.Add(new Change(file, staged, original, importedHash));
         return output;
     }
 
-    internal static string? ApplyWithBackup(List<Change> changes, string backupDir)
+    internal static string? ApplyWithBackup(List<Change> changes, string backupDir, IArchiveFiles? storage = null)
     {
+        storage ??= DiskArchiveFiles.Instance;
         var existing = changes.Where(c => c.Original != null).Select(c => c.File).ToList();
         string? backup = null;
         Dictionary<string, string> hashes = [];
         if (existing.Count > 0)
         {
-            backup = BackupPath(backupDir);
-            hashes = Save(backup, existing, overwrite: false);
+            backup = BackupPath(backupDir, storage);
+            hashes = Save(backup, existing, overwrite: false, storage);
         }
-        Apply(changes, hashes, backup);
+        Apply(changes, hashes, backup, storage);
         return backup;
     }
 
     // Each replacement keeps a same-volume undo file until the whole batch succeeds.
-    internal static void Apply(List<Change> changes, Dictionary<string, string> hashes, string? backup)
+    internal static void Apply(List<Change> changes, Dictionary<string, string> hashes, string? backup,
+        IArchiveFiles? storage = null)
     {
+        storage ??= DiskArchiveFiles.Instance;
         int applied = 0;
         try
         {
             foreach (var change in changes)
             {
-                ApplyChange(change, hashes);
+                ApplyChange(change, hashes, storage);
                 applied++;
             }
         }
         catch (Exception ex)
         {
-            var failures = RollBack(changes, applied);
+            var failures = RollBack(changes, applied, storage);
             if (failures.Count > 0)
                 throw new IOException($"Не удалось отменить изменения: {string.Join(", ", failures)}. Копия: {backup}", ex);
             throw;
         }
         foreach (var change in changes)
-            if (change.Original != null) DeleteTemporary(change.Original);
+            if (change.Original != null) DeleteTemporary(change.Original, storage);
     }
 
-    static void ApplyChange(Change change, Dictionary<string, string> hashes)
+    static void ApplyChange(Change change, Dictionary<string, string> hashes, IArchiveFiles storage)
     {
         var path = change.File.Path;
         if (change.Original == null)
         {
-            File.Move(change.Staged!, path);
+            storage.Move(change.Staged!, path);
             return;
         }
 
-        if (HashLocal(change.File) != hashes[path])
+        if (HashLocal(change.File, storage) != hashes[path])
             throw new IOException($"Файл изменился во время импорта: {path}");
 
-        if (change.Staged == null) File.Move(path, change.Original);
-        else File.Replace(change.Staged, path, change.Original);
+        if (change.Staged == null) storage.Move(path, change.Original);
+        else storage.Replace(change.Staged, path, change.Original);
     }
 
-    static void Undo(Change change)
+    static void Undo(Change change, IArchiveFiles storage)
     {
         var path = change.File.Path;
-        if (!DiscoveryPaths.PlainPath(path))
+        if (!storage.PlainPath(path))
             throw new IOException($"Путь изменился во время импорта: {path}");
 
-        bool replace = change.ImportedHash != null && File.Exists(path);
-        if (replace && !Same(HashLocal(change.File), change.ImportedHash!))
+        bool replace = change.ImportedHash != null && storage.Exists(path);
+        if (replace && !Same(HashLocal(change.File, storage), change.ImportedHash!))
             throw new IOException($"Файл изменился после импорта: {path}");
 
-        if (change.Original != null) File.Move(change.Original, path, overwrite: replace);
-        else if (replace) File.Delete(path);
+        if (change.Original != null) storage.Move(change.Original, path, overwrite: replace);
+        else if (replace) storage.Delete(path);
     }
 
-    internal static List<string> RollBack(List<Change> changes, int applied)
+    internal static List<string> RollBack(List<Change> changes, int applied, IArchiveFiles? storage = null)
     {
+        storage ??= DiskArchiveFiles.Instance;
         List<string> failures = [];
         for (int i = applied - 1; i >= 0; i--)
         {
             var change = changes[i];
-            try { Undo(change); }
+            try { Undo(change, storage); }
             catch (Exception) { failures.Add(change.File.Path); }
         }
         return failures;

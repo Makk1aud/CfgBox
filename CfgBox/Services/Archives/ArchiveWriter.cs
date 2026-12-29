@@ -7,14 +7,17 @@ namespace CfgBox;
 
 internal static class ArchiveWriter
 {
-    internal static string BackupPath(string directory)
+    internal static string BackupPath(string directory, IArchiveFiles? storage = null)
     {
-        Directory.CreateDirectory(directory);
+        storage ??= DiskArchiveFiles.Instance;
+        storage.CreateDirectory(directory);
         return Path.Combine(directory, $"CfgBox_{DateTime.Now:yyyy-MM-dd_HH-mm-ss_fff}_{Guid.NewGuid():N}.zip");
     }
 
-    internal static Dictionary<string, string> Save(string zip, IReadOnlyList<Config> files, bool overwrite)
+    internal static Dictionary<string, string> Save(string zip, IReadOnlyList<Config> files, bool overwrite,
+        IArchiveFiles? storage = null)
     {
+        storage ??= DiskArchiveFiles.Instance;
         if (files.Count is 0 or > CountLimit)
             throw new InvalidDataException($"Выберите от 1 до {CountLimit} файлов.");
         Dictionary<string, string> hashes;
@@ -25,21 +28,22 @@ internal static class ArchiveWriter
         bool created = false;
         try
         {
-            using (var output = new FileStream(temp, FileMode.CreateNew, FileAccess.Write))
+            using (var output = storage.CreateNew(temp))
             {
                 created = true;
-                hashes = WriteArchive(output, target, files);
-                output.Flush(true);
+                hashes = WriteArchive(output, target, files, storage);
+                storage.FlushToDisk(output);
             }
-            Visit(temp);
-            File.Move(temp, target, overwrite);
+            Visit(temp, storage: storage);
+            storage.Move(temp, target, overwrite);
             created = false;
             return hashes;
         }
-        finally { if (created) FileTransaction.DeleteTemporary(temp); }
+        finally { if (created) FileTransaction.DeleteTemporary(temp, storage); }
     }
 
-    static Dictionary<string, string> WriteArchive(Stream output, string target, IReadOnlyList<Config> files)
+    static Dictionary<string, string> WriteArchive(Stream output, string target, IReadOnlyList<Config> files,
+        IArchiveFiles storage)
     {
         using var archive = new ZipArchive(output, ZipArchiveMode.Create, leaveOpen: true);
         var hashes = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
@@ -50,7 +54,7 @@ internal static class ArchiveWriter
             if (Same(Path.GetFullPath(file.Path), target) || hashes.ContainsKey(file.Path))
                 throw new InvalidDataException("Совпадение путей файлов.");
 
-            using var input = File.OpenRead(file.Path);
+            using var input = storage.OpenRead(file.Path);
             var size = input.Length;
             budget.Add(file.App, file.Key, size);
             var compression = IsMod(file.App, file.Key) ? CompressionLevel.Fastest : CompressionLevel.Optimal;

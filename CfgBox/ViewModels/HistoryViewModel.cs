@@ -2,10 +2,26 @@ using System.IO;
 
 namespace CfgBox;
 
-public sealed class HistoryViewModel(
-    Func<string, Task> open, Func<BackupInfo, bool> confirmDelete, Action<Exception> onError,
-    Func<Catalog> createCatalog, Func<string> backupDirectory) : ObservableObject
+public sealed class HistoryViewModel : ObservableObject
 {
+    readonly Func<string, Task> open;
+    readonly Func<BackupInfo, bool> confirmDelete;
+    readonly Action<Exception> onError;
+    readonly IBackupStore storage;
+
+    public HistoryViewModel(Func<string, Task> open, Func<BackupInfo, bool> confirmDelete,
+        Action<Exception> onError, Func<Catalog> createCatalog, Func<string> backupDirectory)
+        : this(open, confirmDelete, onError, new BackupStore(createCatalog, backupDirectory)) { }
+
+    internal HistoryViewModel(Func<string, Task> open, Func<BackupInfo, bool> confirmDelete,
+        Action<Exception> onError, IBackupStore storage)
+    {
+        this.open = open;
+        this.confirmDelete = confirmDelete;
+        this.onError = onError;
+        this.storage = storage;
+    }
+
     bool busy;
     public bool IsBusy
     {
@@ -45,7 +61,7 @@ public sealed class HistoryViewModel(
 
     async Task RefreshAsync()
     {
-        var backups = await Task.Run(() => BackupHistory.List(backupDirectory(), createCatalog()));
+        var backups = await Task.Run(storage.List);
         var expanded = Cards.Where(c => c.IsExpanded).Select(c => c.Path).ToHashSet(StringComparer.OrdinalIgnoreCase);
         var cards = backups.Select(backup => new BackupCardViewModel(
             backup, expanded.Contains(backup.Path),
@@ -66,7 +82,7 @@ public sealed class HistoryViewModel(
         {
             IsBusy = true;
             if (!confirmDelete(backup)) return;
-            await Task.Run(() => BackupHistory.Delete(backupDirectory(), backup));
+            await Task.Run(() => storage.Delete(backup));
             await RefreshAsync();
             IsBusy = false;
             Changed?.Invoke();

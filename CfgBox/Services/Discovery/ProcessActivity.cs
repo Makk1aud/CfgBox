@@ -1,7 +1,9 @@
 namespace CfgBox;
 
-internal sealed class ProcessActivity(Dictionary<string, AppDefinition> apps, Func<string, bool>? isRunning)
+internal sealed class ProcessActivity(Dictionary<string, AppDefinition> apps, Func<string, bool>? isRunning,
+    IProcessWindows? windows = null)
 {
+    readonly IProcessWindows processes = windows ?? new ProcessWindows();
     private enum Activity { Closed, Running, Uncertain }
 
     private Activity DetectActivity(string app)
@@ -24,23 +26,17 @@ internal sealed class ProcessActivity(Dictionary<string, AppDefinition> apps, Fu
         return state;
     }
 
-    private static Activity CheckProcess(string name, string? titlePrefix)
+    private Activity CheckProcess(string name, string? titlePrefix)
     {
-        var processes = System.Diagnostics.Process.GetProcessesByName(name);
-        try
+        // A JVM can belong to another application. Never inspect Java arguments.
+        var found = false;
+        foreach (var title in processes.Find(name, !string.IsNullOrEmpty(titlePrefix)))
         {
-            if (processes.Length == 0) return Activity.Closed;
-            if (string.IsNullOrEmpty(titlePrefix)) return Activity.Running;
-
-            // A JVM can belong to another application. Never inspect Java arguments.
-            var matchingWindow = processes.Any(process =>
-                process.MainWindowTitle.StartsWith(titlePrefix, StringComparison.OrdinalIgnoreCase));
-            return matchingWindow ? Activity.Running : Activity.Uncertain;
+            found = true;
+            if (string.IsNullOrEmpty(titlePrefix) || title.StartsWith(titlePrefix, StringComparison.OrdinalIgnoreCase))
+                return Activity.Running;
         }
-        finally
-        {
-            foreach (var process in processes) process.Dispose();
-        }
+        return found ? Activity.Uncertain : Activity.Closed;
     }
 
     private Activity CurrentActivity(string app)

@@ -9,6 +9,7 @@
   </PropertyGroup>
   <ItemGroup>
     <InternalsVisibleTo Include="CfgBox.Tests" />
+    <InternalsVisibleTo Include="DynamicProxyGenAssembly2" />
     <None Update="Config/**/*.json" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest"/>
   </ItemGroup>
 </Project>
