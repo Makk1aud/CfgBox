@@ -4,6 +4,7 @@ CfgBox показывает только найденные файлы. Указ
 
 | Игра | Где искать | Что переносится | Источники |
 | --- | --- | --- | --- |
+| Apex Legends | `Saved Games/Respawn/Apex`, `steamapps/common/Apex Legends/cfg` | `local/settings.cfg`, `local/videoconfig.txt`, `profile/profile.cfg`, `autoexec.cfg` | [PCGamingWiki](https://www.pcgamingwiki.com/wiki/Apex_Legends) |
 | Counter-Strike 2 | `730/local/cfg`, `game/csgo/cfg` | Бинды и настройки слотов, `cs2_machine_convars.vcfg`, `cs2_video.txt`, `autoexec.cfg` | [Обзор файлов](https://tradeit.gg/blog/cs2-config/) |
 | Deadlock | `1422450/remote`, `1422450/local/cfg`, `game/citadel` | `cfg/citadelkeys_personal.lst`, `user_keys.vcfg`, `user_convars.vcfg`, видео и параметры ПК, `cfg/autoexec.cfg`, VPK из `addons` и вложенных папок | [Бинды](https://forums.playdeadlock.com/threads/input-bug.32370/), [параметры ПК](https://forums.playdeadlock.com/threads/unable-to-access-public-builds-error-failed-getting-hero-builds.170043/), [моды](https://deadlockforge.net/wiki/start/installing-mods/) |
 | Dota 2 | `570/remote`, `570/local/cfg`, `game/dota/cfg` | `cfg/dotakeys_personal.lst`, `user_keys.vcfg`, `user_convars.vcfg`, `machine_convars.vcfg`, `video.txt`, `autoexec.cfg` | [Бинды](https://steamcommunity.com/sharedfiles/filedetails/?id=2873921508), [параметры ПК](https://github.com/ValveSoftware/Dota2-Gameplay/issues/15607), [видео и запуск](https://dota2-tools.com/blog/dota-2-settings-reset/) |

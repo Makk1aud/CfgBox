@@ -1,0 +1,4 @@
+{
+  "Apex Legends": ["settings.cfg", "videoconfig.txt"],
+  "Counter-Strike 2": ["cs2_user_convars_{number}_slot{number}.vcfg", "cs2_video.txt", "cs2_machine_convars.vcfg", "autoexec.cfg"]
+}

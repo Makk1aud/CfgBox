@@ -3,7 +3,7 @@ using static CfgBox.DisplayFormat;
 namespace CfgBox;
 
 public sealed record FileListSnapshot(List<Config> Files, bool Incoming, HashSet<string> Existing,
-    ImportStatus Imported, HashSet<(string App, string Key)> Selection);
+    ImportStatus Imported, HashSet<(string App, string Key)> Selection, IEnumerable<string>? Supported = null);
 
 public sealed class FileListViewModel : ObservableObject
 {
@@ -19,6 +19,8 @@ public sealed class FileListViewModel : ObservableObject
     public bool CanToggle => Groups.Any(g => g.Visible && g.Enabled);
     public RelayCommand ToggleAll { get; }
     public string Query { get; private set; } = "";
+    List<DirectoryEntry> missing = [];
+    List<DirectoryEntry> matching = [];
     int total;
     bool selectNext;
     public FileListViewModel() => ToggleAll = new(ToggleSelection, () => CanToggle);
@@ -38,6 +40,9 @@ public sealed class FileListViewModel : ObservableObject
             expanded.Add(first.Key);
             foreach (var group in groups.Where(g => g.Any(f => f.IsCustom))) expanded.Add(group.Key);
         }
+        missing = snapshot.Incoming ? [] : (snapshot.Supported ?? [])
+            .Except(groups.Select(group => group.Key), StringComparer.OrdinalIgnoreCase)
+            .Order().Select(name => new DirectoryEntry(name, false, [])).ToList();
         total = snapshot.Files.Count;
         Groups = groups.Select(g => new ApplicationViewModel(this, g.Key, g.ToList(),
             expanded.Contains(g.Key), snapshot)).ToList();
@@ -48,8 +53,9 @@ public sealed class FileListViewModel : ObservableObject
     {
         Query = query.Trim();
         foreach (var group in Groups) group.Visible = Catalog.MatchesSearch(group.Name, Query);
+        matching = missing.Where(row => Catalog.MatchesSearch(row.Name, Query)).ToList();
         int matches = Groups.Count(g => g.Visible);
-        CountText = Query.Length > 0 ? $"Найдено {matches} из {Groups.Count}" :
+        CountText = Query.Length > 0 ? $"Найдено {matches + matching.Count} из {Groups.Count + missing.Count}" :
             $"{Groups.Count} {Plural(Groups.Count, "приложение", "приложения", "приложений")}   ·   {total} {Plural(total, "файл", "файла", "файлов")}";
         Raise(nameof(CountText));
         RebuildRows();
@@ -67,6 +73,7 @@ public sealed class FileListViewModel : ObservableObject
             items.AddRange(group.Rows);
             if (!group.Incoming) items.Add(new GroupFooter(group));
         }
+        ApplicationDirectory.AppendSupported(items, matching);
         Items = items;
         Raise(nameof(Items));
     }

@@ -16,7 +16,12 @@ public partial class MainWindow : Window
         InitializeComponent();
         model = new(this, () => new Catalog(), LoadIcons);
         ((ViewFactory)Resources["AppIconFactory"]).Create = item =>
-            item is ApplicationViewModel app ? AppIcon(app.Name) : null;
+            item switch
+            {
+                ApplicationViewModel app => AppIcon(app.Name),
+                DirectoryEntry row => AppIcon(row.Name, 36, muted: !row.Found),
+                _ => null
+            };
         ((ViewFactory)Resources["BackupFactory"]).Create = item =>
             item is BackupCardViewModel backup ? new BackupCard(backup, AppIcon) : null;
         ((ViewFactory)Resources["MenuFactory"]).Create = item =>
@@ -38,6 +43,13 @@ public partial class MainWindow : Window
         Closing += (_, e) => e.Cancel = model.IsBusy;
     }
 
+    bool IUserInteraction.EditConfig(string app, List<Config> files)
+    {
+        var dialog = new ConfigEditorWindow(app, files) { Owner = this };
+        dialog.ShowDialog();
+        return dialog.Saved;
+    }
+
     void ScrollTo(string? app)
     {
         if (FileCards.Items.Count == 0) return;
@@ -47,8 +59,14 @@ public partial class MainWindow : Window
 
     void ApplyNavigation()
     {
-        var active = model.IsHistory ? HistoryTab : model.IsImport ? ImportTab : ExportTab;
-        foreach (var tab in new[] { ExportTab, ImportTab, HistoryTab })
+        var active = model.Current switch
+        {
+            Page.Management => ManagementTab,
+            Page.History => HistoryTab,
+            Page.Import => ImportTab,
+            _ => ExportTab
+        };
+        foreach (var tab in new[] { ExportTab, ImportTab, ManagementTab, HistoryTab })
         {
             if (tab == active)
             {
@@ -64,6 +82,6 @@ public partial class MainWindow : Window
         SecondaryIcon.Data = (System.Windows.Media.Geometry)FindResource(model.IsImport ? "Folder" : "Refresh");
         ActionIcon.Data = (System.Windows.Media.Geometry)FindResource(model.IsImport ? "Download" : "Upload");
         Hint.FontFamily = model.IsImport ? new System.Windows.Media.FontFamily("Consolas") : FontFamily;
-        Footer.Visibility = SelectAll.Visibility = model.IsHistory ? Visibility.Collapsed : Visibility.Visible;
+        Footer.Visibility = SelectAll.Visibility = model.IsHistory || model.IsManagement ? Visibility.Collapsed : Visibility.Visible;
     }
 }

@@ -7,6 +7,7 @@ public sealed class WorkflowTests
 {
     sealed class Dialogs(TestFolder folder) : IUserInteraction
     {
+        public bool EditConfig(string app, List<Config> files) => throw new NotSupportedException();
         public bool Accept = true;
         public List<string> Messages { get; } = [];
         public string? OpenZip() => folder.Zip;

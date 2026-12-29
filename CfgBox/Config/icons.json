@@ -2,6 +2,13 @@
   "appPaths": "Software/Microsoft/Windows/CurrentVersion/App Paths",
   "userPrograms": "Programs",
   "apps": {
+    "Apex Legends": [
+      {"kind":"steam","path":"steamapps/common/Apex Legends/r5apex.exe"},
+      {"kind":"steam","path":"steamapps/common/Apex Legends/r5apex_dx12.exe"},
+      {"kind":"installed","path":"EA Games/Apex Legends/r5apex.exe"},
+      {"kind":"installed","path":"EA Games/Apex Legends/r5apex_dx12.exe"},
+      {"kind":"installed","path":"Origin Games/Apex/r5apex.exe"}
+    ],
     "Deadlock": [
       {"kind":"steam","path":"steamapps/common/Deadlock/game/bin/win64/deadlock.exe"}
     ],

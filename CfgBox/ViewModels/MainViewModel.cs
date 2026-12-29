@@ -2,13 +2,13 @@ using System.IO;
 
 namespace CfgBox;
 
-public enum Page { Export, Import, History }
+public enum Page { Export, Import, History, Management }
 
 public sealed partial class MainViewModel : ObservableObject
 {
     readonly IUserInteraction ui;
     readonly Func<Catalog> createCatalog;
-    readonly Func<IEnumerable<Config>, bool, Task> loadIcons;
+    readonly Func<IEnumerable<string>, bool, Task> loadIcons;
     readonly ImportStatus imported = new();
     Catalog? catalog;
     string? archive;
@@ -17,7 +17,7 @@ public sealed partial class MainViewModel : ObservableObject
     string query = "";
     string empty = "";
     IReadOnlyList<BackupCardViewModel> backups = [];
-    public IEnumerable<object> VisibleItems => IsHistory ? backups : Files.Items;
+    public IEnumerable<object> VisibleItems => IsManagement ? editorItems : IsHistory ? backups : Files.Items;
     readonly Func<string> backupDirectory;
     string BackupDir => backupDirectory();
     public Page Current { get; private set; }
@@ -28,20 +28,23 @@ public sealed partial class MainViewModel : ObservableObject
     public bool Ready => !IsBusy;
     public string Title => Current switch
     {
+        Page.Management => "Управление конфигами",
         Page.Export => "Экспорт настроек",
         Page.Import => "Импорт настроек",
         _ => "Резервные копии"
     };
-    public string Hint => IsHistory ? "Сохранённые версии" : Path.GetFileName(archive) ?? "Локальные настройки";
+    public string Hint => IsManagement ? "Выберите игру, чтобы изменить её настройки" :
+        IsHistory ? "Сохранённые версии" : Path.GetFileName(archive) ?? "Локальные настройки";
     public string? HintPath => IsHistory ? BackupDir : archive;
     public string SecondaryLabel => IsImport ? "Другой архив" : "Обновить";
     public string ActionLabel => IsImport ? "Импортировать" : "Создать архив";
     public string Note => IsImport ? "Перед заменой сохраним копию текущих файлов." : "Архив ZIP без шифрования.";
     public FileListViewModel Files { get; } = new();
     public HistoryViewModel History { get; }
-    public string CountText => IsHistory ? HistoryCount : Files.CountText;
+    public string CountText => IsManagement ? EditorCount : IsHistory ? HistoryCount : Files.CountText;
     string HistoryCount => Query.Trim().Length == 0 ? History.CountText : $"Найдено {backups.Count} из {History.Backups.Count}";
-    public string EmptyText => IsHistory ? HistoryEmpty : Files.Items.Count == 0 ? empty : "";
+    public string EmptyText => IsManagement ? (editorItems.Count == 0 ? "Приложения не найдены" : "") :
+        IsHistory ? HistoryEmpty : Files.Items.Count == 0 ? empty : "";
     string HistoryEmpty => History.Backups.Count == 0
         ? "Здесь появятся исходные файлы после первой замены или удаления настроек."
         : backups.Count == 0 ? "Копий с этим приложением нет" : "";
@@ -73,7 +76,7 @@ public sealed partial class MainViewModel : ObservableObject
     public ItemCommand<ApplicationViewModel> DeleteAll { get; }
 
     public MainViewModel(IUserInteraction ui, Func<Catalog> createCatalog,
-        Func<IEnumerable<Config>, bool, Task> loadIcons, Func<string>? backupDirectory = null)
+        Func<IEnumerable<string>, bool, Task> loadIcons, Func<string>? backupDirectory = null)
     {
         this.ui = ui;
         this.createCatalog = createCatalog;
@@ -82,11 +85,13 @@ public sealed partial class MainViewModel : ObservableObject
         History = new(path => RunAsync(() => OpenArchive(path)), ConfirmBackupDeletion, Error, createCatalog, this.backupDirectory);
         History.PropertyChanged += (_, e) => { if (e.PropertyName == nameof(History.IsBusy)) BusyChanged(); };
         History.Changed += RefreshBackupCards;
+        Manage = new(() => RunAsync(LoadEditors));
+        OpenEntry = new(row => RunAsync(() => Activate(row)));
         Scan = new(() => RunAsync(ScanAsync));
         Open = new(() => RunAsync(PickArchive));
         Backups = new(() => RunAsync(LoadHistory));
         Secondary = new(() => CurrentCommand.ExecuteAsync(null));
-        Transfer = new(() => RunAsync(TransferFiles), () => Files.HasSelection && !IsHistory);
+        Transfer = new(() => RunAsync(TransferFiles), () => Files.HasSelection && (IsExport || IsImport));
         Files.PropertyChanged += (_, e) =>
         {
             if (e.PropertyName == nameof(Files.HasSelection)) Transfer.Notify();
@@ -105,7 +110,13 @@ public sealed partial class MainViewModel : ObservableObject
         DeleteAll = new(group => RunAsync(() => DeleteSettings(group.Name, group.Detected, false)));
     }
 
-    RelayCommand CurrentCommand => IsHistory ? Backups : IsImport ? Open : Scan;
+    RelayCommand CurrentCommand => Current switch
+    {
+        Page.Management => Manage,
+        Page.History => Backups,
+        Page.Import => Open,
+        _ => Scan
+    };
 
     void BusyChanged()
     {
@@ -136,7 +147,7 @@ public sealed partial class MainViewModel : ObservableObject
     async Task LoadHistory()
     {
         if (!await History.LoadAsync()) return;
-        await loadIcons(History.Backups.SelectMany(b => b.Files), false);
+        await loadIcons(History.Backups.SelectMany(b => b.Files).Select(f => f.App), false);
         Navigate(Page.History, null);
         RefreshBackupCards();
     }
@@ -151,7 +162,8 @@ public sealed partial class MainViewModel : ObservableObject
 
     void Filter()
     {
-        if (IsHistory)
+        if (IsManagement) FilterEditors();
+        else if (IsHistory)
         {
             backups = History.Cards.Where(card => MatchesBackup(card.Apps)).ToArray();
             Raise(nameof(VisibleItems));
@@ -177,8 +189,16 @@ public sealed partial class MainViewModel : ObservableObject
         if (!ShouldRefreshActivity || catalog is not { } local) return;
         checking = true;
         var groups = Files.Groups;
+        var rows = editors;
+        var management = IsManagement;
         try
         {
+            if (management)
+            {
+                var labels = await Task.Run(() => rows.Select(row => local.ActivityLabel(row.Name)).ToArray());
+                for (int i = 0; i < rows.Count; i++) rows[i].Activity = labels[i];
+                return;
+            }
             var states = await Task.Run(() => groups.ToDictionary(g => g.Name, g => local.ActivityLabel(g.Name)));
             foreach (var group in groups) group.Activity = states[group.Name];
         }

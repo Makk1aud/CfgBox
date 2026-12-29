@@ -1,0 +1,22 @@
+{
+  "name": "Apex Legends",
+  "processes": ["r5apex", "r5apex_dx12"],
+  "locations": [
+    {
+      "root": "SavedGames",
+      "directory": "Respawn/Apex",
+      "files": [
+        { "key": "local/settings.cfg", "label": "Управление и бинды" },
+        { "key": "local/videoconfig.txt", "label": "Видео и графика" },
+        { "key": "profile/profile.cfg", "label": "Настройки профиля" }
+      ]
+    },
+    {
+      "root": "SteamLibrary",
+      "directory": "steamapps/common/Apex Legends/cfg",
+      "files": [
+        { "key": "autoexec.cfg", "label": "Команды при запуске" }
+      ]
+    }
+  ]
+}

@@ -4,9 +4,11 @@ namespace CfgBox;
 
 public sealed partial class MainViewModel
 {
+    bool KeepExportSelection => IsExport || (IsManagement && Files.Groups.All(group => !group.Incoming));
+
     async Task ScanAsync()
     {
-        var selection = IsExport ? Files.SelectionKeys() : [];
+        var selection = KeepExportSelection ? Files.SelectionKeys() : [];
         var local = await Task.Run(createCatalog);
         var files = await Task.Run(local.Scan);
         await Present(local, files, null, selection, reset: true);
@@ -28,14 +30,16 @@ public sealed partial class MainViewModel
     {
         var existing = await Task.Run(() => files.Select(f => f.Path).Where(File.Exists)
             .ToHashSet(StringComparer.OrdinalIgnoreCase));
-        await loadIcons(files, reset && zip == null);
+        var apps = files.Select(file => file.App);
+        if (zip == null) apps = apps.Concat(local.SupportedApps);
+        await loadIcons(apps, reset && zip == null);
         var states = await Task.Run(() => files.Select(f => f.App).Distinct()
             .ToDictionary(app => app, local.ActivityLabel));
         if (reset) imported.Clear();
         if (reset && zip != null) query = "";
         catalog = local;
         empty = files.Count == 0 ? EmptyMessage(local, zip) : "Приложения не найдены";
-        Files.Load(new(files, zip != null, existing, imported, selection), reset, expand);
+        Files.Load(new(files, zip != null, existing, imported, selection, local.SupportedApps), reset, expand);
         foreach (var group in Files.Groups) group.Activity = states[group.Name];
         Navigate(zip == null ? Page.Export : Page.Import, zip);
         if (Query.Trim() != Files.Query) Filter();

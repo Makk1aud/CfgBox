@@ -61,6 +61,12 @@
                             <TextBlock Text="Импорт" VerticalAlignment="Center"/>
                         </StackPanel>
                     </Button>
+                    <Button x:Name="ManagementTab" Style="{StaticResource Nav}" Command="{Binding Manage}" Margin="0,0,0,5">
+                        <StackPanel Orientation="Horizontal">
+                            <Path Style="{StaticResource Glyph}" Data="M2 5 H5 M11 5 H18 M2 15 H9 M15 15 H18 M5 5 A3 3 0 1 0 11 5 A3 3 0 1 0 5 5 M9 15 A3 3 0 1 0 15 15 A3 3 0 1 0 9 15"/>
+                            <TextBlock Text="Управление" VerticalAlignment="Center"/>
+                        </StackPanel>
+                    </Button>
                     <Button x:Name="HistoryTab" Style="{StaticResource Nav}" Command="{Binding Backups}">
                         <StackPanel Orientation="Horizontal">
                             <Path Style="{StaticResource Glyph}" Data="M2 9 A8 8 0 1 1 4 15 M2 4 V9 H7 M10 5 V10 L14 13"/>

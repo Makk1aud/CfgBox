@@ -3,6 +3,7 @@ namespace CfgBox;
 public sealed record AddRequest(string App, bool Folder);
 public interface IUserInteraction
 {
+    bool EditConfig(string app, List<Config> files);
     string? OpenZip();
     string? SaveZip();
     AddRequest? ChooseApplication(IEnumerable<string> names);

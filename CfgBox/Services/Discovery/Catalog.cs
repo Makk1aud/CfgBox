@@ -15,19 +15,22 @@ public sealed partial class Catalog
         local: UserFolder(Environment.SpecialFolder.LocalApplicationData),
         documents: UserFolder(Environment.SpecialFolder.MyDocuments),
         profile: UserFolder(Environment.SpecialFolder.UserProfile),
-        desktop: UserFolder(Environment.SpecialFolder.DesktopDirectory)) { }
+        desktop: UserFolder(Environment.SpecialFolder.DesktopDirectory),
+        savedGames: SavedGamesFolder.Current()) { }
 
     static string UserFolder(Environment.SpecialFolder folder) =>
         Environment.GetFolderPath(folder, Environment.SpecialFolderOption.DoNotVerify);
 
     public Catalog(string roaming, string steam, Func<string, bool>? isRunning = null, string? definitionsDirectory = null,
-        string? local = null, string? documents = null, string? profile = null, string? desktop = null)
+        string? local = null, string? documents = null, string? profile = null, string? desktop = null,
+        string? savedGames = null)
     {
         apps = SettingsLoader.LoadApps(definitionsDirectory);
         roaming = Path.GetFullPath(roaming);
         steam = Path.GetFullPath(steam);
         var roots = new Dictionary<string, string>
         {
+            ["SavedGames"] = savedGames ?? Path.Combine(profile ?? Path.GetFullPath("..", roaming), "Saved Games"),
             ["Roaming"] = roaming,
             ["Steam"] = steam,
             ["Local"] = local ?? Path.GetFullPath("../Local", roaming),

@@ -8,6 +8,39 @@
     <vm:ViewFactory x:Key="AppIconFactory"/>
     <vm:ViewFactory x:Key="MenuFactory"/>
     <vm:ViewFactory x:Key="BackupFactory"/>
+    <DataTemplate DataType="{x:Type vm:DirectoryHeading}">
+        <StackPanel Margin="0,12,0,12">
+            <TextBlock Text="{Binding Text}" Foreground="{StaticResource Ink}" FontSize="16" FontWeight="SemiBold"/>
+            <TextBlock Text="Настройки на этом компьютере не найдены" Foreground="{StaticResource Muted}" FontSize="12" Margin="0,4,0,0"/>
+        </StackPanel>
+    </DataTemplate>
+    <DataTemplate DataType="{x:Type vm:DirectoryEntry}">
+        <Button Command="{Binding DataContext.OpenEntry, RelativeSource={RelativeSource AncestorType=Window}}"
+                CommandParameter="{Binding}" HorizontalContentAlignment="Stretch" Padding="6,11,16,11"
+                Margin="0,0,0,6" BorderThickness="1" BorderBrush="{StaticResource Hairline}">
+            <Button.Style>
+                <Style TargetType="Button" BasedOn="{StaticResource ActionBase}">
+                    <Setter Property="Background" Value="{StaticResource Panel}"/>
+                    <Setter Property="Foreground" Value="{StaticResource Muted}"/>
+                    <Style.Triggers>
+                        <DataTrigger Binding="{Binding Found}" Value="True">
+                            <Setter Property="Foreground" Value="{StaticResource Ink}"/>
+                        </DataTrigger>
+                        <Trigger Property="IsMouseOver" Value="True">
+                            <Setter Property="Background" Value="{StaticResource Raised}"/>
+                            <Setter Property="Foreground" Value="{StaticResource Ink}"/>
+                        </Trigger>
+                    </Style.Triggers>
+                </Style>
+            </Button.Style>
+            <DockPanel>
+                <ContentControl Content="{Binding Converter={StaticResource AppIconFactory}}"/>
+                <TextBlock DockPanel.Dock="Right" Text="{Binding Status}" VerticalAlignment="Center" FontSize="13"/>
+                <TextBlock DockPanel.Dock="Right" Text="{Binding Activity}" Foreground="{StaticResource Primary}" VerticalAlignment="Center" Margin="8,0,14,0" FontSize="12"/>
+                <TextBlock Text="{Binding Name}" VerticalAlignment="Center" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/>
+            </DockPanel>
+        </Button>
+    </DataTemplate>
     <DataTemplate DataType="{x:Type vm:BackupCardViewModel}">
         <ContentControl Content="{Binding Converter={StaticResource BackupFactory}}" HorizontalContentAlignment="Stretch"/>
     </DataTemplate>
