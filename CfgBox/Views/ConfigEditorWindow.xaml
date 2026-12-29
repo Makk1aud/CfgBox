@@ -7,7 +7,85 @@
         Background="{DynamicResource Canvas}" Foreground="{DynamicResource Ink}"
         FontFamily="{DynamicResource BodyFont}" FontSize="14">
     <Window.Resources>
-        <ResourceDictionary Source="/CfgBox;component/Styles/Theme.xaml"/>
+        <ResourceDictionary>
+            <ResourceDictionary.MergedDictionaries>
+                <ResourceDictionary Source="/CfgBox;component/Styles/Theme.xaml"/>
+            </ResourceDictionary.MergedDictionaries>
+            <Style x:Key="SettingChoice" TargetType="ComboBox">
+                <Setter Property="Foreground" Value="{StaticResource Ink}"/>
+                <Setter Property="FontSize" Value="13"/>
+                <Setter Property="ItemContainerStyle">
+                    <Setter.Value>
+                        <Style TargetType="ComboBoxItem">
+                            <Setter Property="Foreground" Value="{StaticResource Ink}"/>
+                            <Setter Property="Template">
+                                <Setter.Value>
+                                    <ControlTemplate TargetType="ComboBoxItem">
+                                        <Border x:Name="Row" Background="Transparent" CornerRadius="5" Padding="10,8">
+                                            <ContentPresenter/>
+                                        </Border>
+                                        <ControlTemplate.Triggers>
+                                            <Trigger Property="IsSelected" Value="True">
+                                                <Setter TargetName="Row" Property="Background" Value="{StaticResource Selected}"/>
+                                                <Setter Property="Foreground" Value="{StaticResource PrimaryLight}"/>
+                                            </Trigger>
+                                            <Trigger Property="IsHighlighted" Value="True">
+                                                <Setter TargetName="Row" Property="Background" Value="{StaticResource StrongRing}"/>
+                                            </Trigger>
+                                        </ControlTemplate.Triggers>
+                                    </ControlTemplate>
+                                </Setter.Value>
+                            </Setter>
+                        </Style>
+                    </Setter.Value>
+                </Setter>
+                <Setter Property="Template">
+                    <Setter.Value>
+                        <ControlTemplate TargetType="ComboBox">
+                            <Grid>
+                                <ToggleButton Focusable="False" ClickMode="Press" Cursor="Hand"
+                                    IsChecked="{Binding IsDropDownOpen, RelativeSource={RelativeSource TemplatedParent}, Mode=TwoWay}">
+                                    <ToggleButton.Template>
+                                        <ControlTemplate TargetType="ToggleButton">
+                                            <Border Background="{StaticResource Raised}" CornerRadius="7" BorderThickness="1"
+                                                    BorderBrush="{TemplateBinding BorderBrush}" Padding="10">
+                                                <Path Data="M0 0 L5 5 L10 0" Stroke="{StaticResource Muted}" StrokeThickness="1.5"
+                                                      HorizontalAlignment="Right" VerticalAlignment="Center"/>
+                                            </Border>
+                                        </ControlTemplate>
+                                    </ToggleButton.Template>
+                                    <ToggleButton.Style>
+                                        <Style TargetType="ToggleButton">
+                                            <Setter Property="BorderBrush" Value="{StaticResource StrongRing}"/>
+                                            <Style.Triggers>
+                                                <Trigger Property="IsMouseOver" Value="True">
+                                                    <Setter Property="BorderBrush" Value="{StaticResource Muted}"/>
+                                                </Trigger>
+                                                <Trigger Property="IsChecked" Value="True">
+                                                    <Setter Property="BorderBrush" Value="{StaticResource Primary}"/>
+                                                </Trigger>
+                                            </Style.Triggers>
+                                        </Style>
+                                    </ToggleButton.Style>
+                                </ToggleButton>
+                                <TextBlock Text="{Binding SelectedItem.Display, RelativeSource={RelativeSource TemplatedParent}}"
+                                           VerticalAlignment="Center" IsHitTestVisible="False" Margin="11,9,30,9" TextWrapping="Wrap"/>
+                                <Popup x:Name="PART_Popup" Placement="Bottom" AllowsTransparency="True" Focusable="False"
+                                       IsOpen="{TemplateBinding IsDropDownOpen}">
+                                    <Border Background="{StaticResource Panel}" BorderBrush="{StaticResource StrongRing}"
+                                            CornerRadius="7" BorderThickness="1" Padding="4" Margin="0,3"
+                                            MinWidth="{Binding ActualWidth, RelativeSource={RelativeSource TemplatedParent}}">
+                                        <ScrollViewer MaxHeight="240" VerticalScrollBarVisibility="Auto">
+                                            <ItemsPresenter/>
+                                        </ScrollViewer>
+                                    </Border>
+                                </Popup>
+                            </Grid>
+                        </ControlTemplate>
+                    </Setter.Value>
+                </Setter>
+            </Style>
+        </ResourceDictionary>
     </Window.Resources>
     <DockPanel>
         <Border DockPanel.Dock="Bottom" Background="{StaticResource Panel}" BorderBrush="{StaticResource Hairline}"
@@ -74,7 +152,7 @@
                     <DataTemplate>
                         <Border Padding="2,14" BorderBrush="{StaticResource Hairline}" BorderThickness="0,0,0,1">
                             <DockPanel>
-                                <Grid DockPanel.Dock="Right" Width="120" VerticalAlignment="Center" Margin="12,0,0,0">
+                                <Grid DockPanel.Dock="Right" x:Name="ControlHost" Width="120" VerticalAlignment="Center" Margin="12,0,0,0">
                                     <Border x:Name="Input" BorderBrush="{StaticResource StrongRing}" BorderThickness="1"
                                             CornerRadius="7" Background="{StaticResource Raised}" Padding="12,9">
                                         <TextBox Text="{Binding Value, UpdateSourceTrigger=PropertyChanged}"
@@ -82,6 +160,9 @@
                                                  CaretBrush="{StaticResource Primary}" TextAlignment="Right"
                                                  AutomationProperties.Name="{Binding Label}" MaxLength="64"/>
                                     </Border>
+                                    <ComboBox x:Name="Choice" Visibility="Collapsed" Style="{StaticResource SettingChoice}"
+                                              ItemsSource="{Binding Options}" DisplayMemberPath="Display"
+                                              SelectedItem="{Binding SelectedOption, Mode=TwoWay}" AutomationProperties.Name="{Binding Label}"/>
                                     <CheckBox x:Name="Flag" IsChecked="{Binding Enabled}" Visibility="Collapsed"
                                               HorizontalAlignment="Right" AutomationProperties.Name="{Binding Label}"/>
                                 </Grid>
@@ -89,12 +170,18 @@
                                     <TextBlock x:Name="NameLabel" Text="{Binding Label}" TextWrapping="Wrap" FontWeight="SemiBold"/>
                                     <TextBlock Text="{Binding Key}" FontFamily="Consolas" FontSize="13" Margin="0,4,0,0"
                                                Foreground="{StaticResource Muted}" TextWrapping="Wrap"/>
-                                    <TextBlock Text="{Binding Hint}" TextWrapping="Wrap" Margin="0,3,0,0" FontSize="12"
+                                    <TextBlock x:Name="HintLabel" Text="{Binding Hint}" TextWrapping="Wrap" Margin="0,3,0,0" FontSize="12"
                                                Foreground="{StaticResource Muted}"/>
                                 </StackPanel>
                             </DockPanel>
                         </Border>
                         <DataTemplate.Triggers>
+                            <DataTrigger Binding="{Binding HasOptions}" Value="True">
+                                <Setter TargetName="Input" Property="Visibility" Value="Collapsed"/>
+                                <Setter TargetName="HintLabel" Property="Visibility" Value="Collapsed"/>
+                                <Setter TargetName="ControlHost" Property="Width" Value="230"/>
+                                <Setter TargetName="Choice" Property="Visibility" Value="Visible"/>
+                            </DataTrigger>
                             <DataTrigger Binding="{Binding IsSwitch}" Value="True">
                                 <Setter TargetName="Input" Property="Visibility" Value="Collapsed"/>
                                 <Setter TargetName="Flag" Property="Visibility" Value="Visible"/>

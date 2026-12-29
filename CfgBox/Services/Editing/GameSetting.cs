@@ -6,7 +6,7 @@ namespace CfgBox;
 public sealed class GameSetting
 {
     internal sealed record Rule(string Label, decimal Min, decimal Max, bool Integer = false,
-        decimal[]? Values = null, decimal? Recommended = null);
+        Dictionary<decimal, string>? Options = null, decimal? Recommended = null);
     readonly Rule rule;
     internal int Index { get; }
     internal string Original { get; }
@@ -15,8 +15,9 @@ public sealed class GameSetting
     public string Label => rule.Label;
     public bool IsSwitch => rule is { Integer: true, Min: 0, Max: 1 };
     public string Hint => IsSwitch ? "0 — выкл., 1 — вкл." : AllowedValues;
-    string AllowedValues => rule.Values == null ? $"От {rule.Min} до {rule.Max}"
-        : "Варианты — " + string.Join(" / ", rule.Values);
+    internal IReadOnlyDictionary<decimal, string>? Options => rule.Options;
+    string AllowedValues => rule.Options == null ? $"От {rule.Min} до {rule.Max}"
+        : "Варианты — " + string.Join(" / ", rule.Options.Keys);
 
     internal string? Recommended => rule.Recommended?.ToString(CultureInfo.InvariantCulture);
 
@@ -40,7 +41,7 @@ public sealed class GameSetting
             throw new InvalidDataException($"«{Label}» — введите число.");
         if (rule.Integer && !decimal.IsInteger(number))
             throw new InvalidDataException($"«{Label}» — требуется целое число.");
-        if (rule.Values != null && !rule.Values.Contains(number))
+        if (rule.Options != null && !rule.Options.ContainsKey(number))
             throw new InvalidDataException($"«{Label}» — {Hint}.");
         if (number < rule.Min || number > rule.Max)
             throw new InvalidDataException($"«{Label}» — {Hint}.");

@@ -34,4 +34,27 @@ public sealed class SettingRowTests
         row.Value = "1.5";
         Assert.False(row.Changed);
     }
+
+    [Theory]
+    [InlineData("1.000", "Высокое")]
+    [InlineData("3.500", "Значение из файла")]
+    public void ChoicesPreserveOriginalTextWhenReverted(string initial, string description)
+    {
+        var rule = new GameSetting.Rule("Качество", 1, 2,
+            Options: new() { [1] = "Высокое", [1.75m] = "Среднее", [2] = "Низкое" }, Recommended: 2);
+        var setting = new GameSetting("quality", initial, 0, rule);
+        var row = new SettingRow(setting, () => { });
+        var original = row.SelectedOption;
+        Assert.NotNull(original);
+        Assert.Equal(description, original.Label);
+        Assert.False(row.Changed);
+
+        row.SelectedOption = row.Options.Single(o => o.Label == "Среднее");
+        Assert.Equal("1.75", setting.Validated());
+        Assert.True(row.Optimize());
+        Assert.Equal("Низкое", row.SelectedOption?.Label);
+        row.SelectedOption = original;
+        Assert.Equal(initial, setting.Value);
+        Assert.False(row.Changed);
+    }
 }

@@ -18,7 +18,7 @@ public partial class ConfigEditorWindow : Window
         MaxHeight = SystemParameters.WorkArea.Height * .9;
         SourceInitialized += (_, _) => Prompt.DarkTitleBar(this);
         Closing += (_, e) => e.Cancel = !model.CanClose();
-        PreviewKeyDown += (_, e) => { if (e.Key == Key.Escape) Close(); };
+        KeyDown += (_, e) => { if (e.Key == Key.Escape) Close(); };
         Loaded += async (_, _) =>
         {
             if (model.Files.Length > 0) await model.SelectFile.ExecuteAsync(model.Files[0]);

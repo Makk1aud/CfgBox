@@ -1,4 +1,11 @@
+using System.Globalization;
+
 namespace CfgBox;
+
+internal sealed record SettingOption(string Value, string Label)
+{
+    public string Display => $"{Label}  ·  {Value}";
+}
 
 internal sealed class SettingRow(GameSetting setting, Action edited) : ObservableObject
 {
@@ -7,6 +14,35 @@ internal sealed class SettingRow(GameSetting setting, Action edited) : Observabl
     public string Hint => setting.Hint;
     public string Key => setting.Key;
     public bool IsSwitch => setting.IsSwitch;
+    public SettingOption[] Options { get; } = BuildOptions(setting);
+    public bool HasOptions => Options.Length > 0;
+
+    static SettingOption[] BuildOptions(GameSetting field)
+    {
+        if (field.Options == null) return [];
+        var items = field.Options.OrderBy(pair => pair.Key)
+            .Select(pair => new SettingOption(pair.Key.ToString(CultureInfo.InvariantCulture), pair.Value))
+            .ToList();
+        if (!items.Any(item => SameNumber(item.Value, field.Value)))
+            items.Add(new(field.Value, "Значение из файла"));
+        return items.ToArray();
+    }
+
+    static bool SameNumber(string a, string b) =>
+        a == b || decimal.TryParse(a, NumberStyles.Float, CultureInfo.InvariantCulture, out var first)
+            && decimal.TryParse(b, NumberStyles.Float, CultureInfo.InvariantCulture, out var second)
+            && first == second;
+
+    public SettingOption? SelectedOption
+    {
+        get => Options.FirstOrDefault(item => SameNumber(item.Value, Value));
+        set
+        {
+            if (value == null || !Options.Contains(value)) return;
+            Value = SameNumber(value.Value, original) ? original : value.Value;
+        }
+    }
+
     public bool HasRecommendation => setting.Recommended != null;
     public bool Optimize()
     {
@@ -26,6 +62,7 @@ internal sealed class SettingRow(GameSetting setting, Action edited) : Observabl
             setting.Value = value;
             Raise();
             Raise(nameof(Enabled));
+            Raise(nameof(SelectedOption));
             Raise(nameof(Changed));
             edited();
         }
