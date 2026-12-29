@@ -25,8 +25,8 @@ public partial class ConfigEditorWindow : Window
         };
     }
 
-    bool ConfirmDiscard() => Prompt.Show(this, "Сбросить изменения?",
-        "Несохранённые изменения будут потеряны.", "Сбросить", destructive: true);
+    bool ConfirmDiscard() => Prompt.Show(this, "Продолжить без сохранения?",
+        "Несохранённые изменения будут потеряны.", "ОК");
 
     bool ConfirmSave(Config file, string warning) => Prompt.Show(this, "Сохранить настройки?",
         file.Label, "Сохранить", warning: warning, paths: [file.Path]);

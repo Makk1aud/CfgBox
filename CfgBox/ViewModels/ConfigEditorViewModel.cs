@@ -11,9 +11,21 @@ internal sealed class SettingRow(GameSetting setting, Action edited) : Observabl
 {
     readonly string original = setting.Value;
     public string Label => setting.Label;
-    public string Hint => setting.Hint;
+    public string? Hint
+    {
+        get
+        {
+            if (IsSwitch) return setting.Recommended switch
+            {
+                "1" => "Рекомендуется — включено",
+                "0" => "Рекомендуется — выключено",
+                _ => null
+            };
+            return HasOptions ? RecommendationHint : setting.Hint;
+        }
+    }
     public string Key => setting.Key;
-    public string SwitchAction => Enabled ? "Выключить" : "Включить";
+    public string SwitchState => Enabled ? "Включено" : "Выключено";
     public bool IsSwitch => setting.IsSwitch;
     public SettingOption[] Options { get; } = BuildOptions(setting);
     public string? RecommendationHint => Options.FirstOrDefault(option => option.Recommended) is { } choice
@@ -66,7 +78,7 @@ internal sealed class SettingRow(GameSetting setting, Action edited) : Observabl
             setting.Value = value;
             Raise();
             Raise(nameof(Enabled));
-            Raise(nameof(SwitchAction));
+            Raise(nameof(SwitchState));
             Raise(nameof(SelectedOption));
             Raise(nameof(Changed));
             edited();

@@ -169,7 +169,7 @@
                                               ItemsSource="{Binding Options}" DisplayMemberPath="Display"
                                               SelectedItem="{Binding SelectedOption, Mode=TwoWay}" AutomationProperties.Name="{Binding Label}"/>
                                     <StackPanel x:Name="Flag" Visibility="Collapsed" Orientation="Horizontal" HorizontalAlignment="Right">
-                                        <TextBlock Text="{Binding SwitchAction}" Foreground="{StaticResource Ink}" FontSize="13"
+                                        <TextBlock Text="{Binding SwitchState}" Foreground="{StaticResource Ink}" FontSize="13"
                                                    VerticalAlignment="Center" Margin="0,0,4,0"/>
                                         <CheckBox IsChecked="{Binding Enabled}"
                                                         AutomationProperties.Name="{Binding Label}"/>
@@ -187,21 +187,14 @@
                         <DataTemplate.Triggers>
                             <DataTrigger Binding="{Binding HasOptions}" Value="True">
                                 <Setter TargetName="Input" Property="Visibility" Value="Collapsed"/>
-                                <Setter TargetName="HintLabel" Property="Visibility" Value="Collapsed"/>
                                 <Setter TargetName="ControlHost" Property="Width" Value="230"/>
                                 <Setter TargetName="Choice" Property="Visibility" Value="Visible"/>
                             </DataTrigger>
-                            <MultiDataTrigger>
-                                <MultiDataTrigger.Conditions>
-                                    <Condition Binding="{Binding HasOptions}" Value="True"/>
-                                    <Condition Binding="{Binding HasRecommendation}" Value="True"/>
-                                </MultiDataTrigger.Conditions>
-                                <Setter TargetName="HintLabel" Property="Visibility" Value="Visible"/>
-                                <Setter TargetName="HintLabel" Property="Text" Value="{Binding RecommendationHint}"/>
-                            </MultiDataTrigger>
+                            <DataTrigger Binding="{Binding Hint}" Value="{x:Null}">
+                                <Setter TargetName="HintLabel" Property="Visibility" Value="Collapsed"/>
+                            </DataTrigger>
                             <DataTrigger Binding="{Binding IsSwitch}" Value="True">
                                 <Setter TargetName="Input" Property="Visibility" Value="Collapsed"/>
-                                <Setter TargetName="HintLabel" Property="Visibility" Value="Collapsed"/>
                                 <Setter TargetName="Flag" Property="Visibility" Value="Visible"/>
                             </DataTrigger>
                             <DataTrigger Binding="{Binding Changed}" Value="True">

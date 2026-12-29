@@ -3,6 +3,19 @@ namespace CfgBox.Tests.Unit.ViewModels;
 [Trait("Category", "Unit")]
 public sealed class SettingRowTests
 {
+    [Theory]
+    [InlineData(0, "Рекомендуется — выключено")]
+    [InlineData(1, "Рекомендуется — включено")]
+    public void RecommendationDoesNotChangeWhenSwitchIsToggled(int target, string hint)
+    {
+        var rule = new GameSetting.Rule("Тени", 0, 1, true, Recommended: target);
+        var row = new SettingRow(new GameSetting("shadow", "0", 0, rule), () => { });
+        Assert.Equal(hint, row.Hint);
+        row.Enabled = true;
+        Assert.Equal(hint, row.Hint);
+        Assert.Equal("Включено", row.SwitchState);
+    }
+
     [Fact]
     public void SwitchChangesOnlyWhenToggledAndRestoresOriginal()
     {
@@ -12,13 +25,13 @@ public sealed class SettingRowTests
 
         Assert.True(row.IsSwitch);
         Assert.True(row.Enabled);
-        Assert.Equal("Выключить", row.SwitchAction);
+        Assert.Equal("Включено", row.SwitchState);
         row.Enabled = true;
         Assert.Equal(0, edits);
         row.Enabled = false;
         Assert.True(row.Changed);
         Assert.Equal("0", setting.Value);
-        Assert.Equal("Включить", row.SwitchAction);
+        Assert.Equal("Выключено", row.SwitchState);
         row.Enabled = true;
         Assert.False(row.Changed);
         Assert.Equal(2, edits);
