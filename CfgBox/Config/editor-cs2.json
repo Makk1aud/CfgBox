@@ -1,0 +1,8 @@
+{
+  "zoom_sensitivity_ratio": {"Label":"Чувствительность в прицеле","Min":0.01,"Max":10},
+  "cl_crosshairsize": {"Label":"Размер прицела","Min":0,"Max":100},
+  "cl_crosshairgap": {"Label":"Зазор прицела","Min":-100,"Max":100},
+  "cl_crosshairthickness": {"Label":"Толщина прицела","Min":0,"Max":10},
+  "viewmodel_fov": {"Label":"Поле зрения оружия","Min":54,"Max":68},
+  "sv_voiceenable": {"Label":"Голосовой чат","Min":0,"Max":1,"Integer":true}
+}

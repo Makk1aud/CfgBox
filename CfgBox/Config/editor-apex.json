@@ -1,0 +1,4 @@
+{
+  "mouse_sensitivity": {"Label":"Чувствительность мыши","Min":0.01,"Max":100},
+  "sound_volume_voice": {"Label":"Громкость голосового чата","Min":0,"Max":1}
+}

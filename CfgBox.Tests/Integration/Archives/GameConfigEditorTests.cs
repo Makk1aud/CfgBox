@@ -14,7 +14,7 @@ public sealed class GameConfigEditorTests
         using var temp = new TestFolder();
         temp.Write("dst", Key, Original);
         var catalog = temp.Pc("dst");
-        var editor = GameConfigEditor.Load(Assert.Single(catalog.Scan()));
+        var editor = ConfigEditorService.Default.Load(Assert.Single(catalog.Scan()));
         Assert.Single(editor.Settings).Value = "2";
         var backup = editor.Save(temp.Backups);
         Assert.Equal(Original.Replace("1.200000", "2"), temp.Read(Key));
@@ -27,7 +27,7 @@ public sealed class GameConfigEditorTests
     {
         using var temp = new TestFolder();
         temp.Write("dst", Key, Original);
-        var editor = GameConfigEditor.Load(Assert.Single(temp.Pc("dst").Scan()));
+        var editor = ConfigEditorService.Default.Load(Assert.Single(temp.Pc("dst").Scan()));
         Assert.Single(editor.Settings).Value = "2";
         var external = Original.Replace("1.2", "3.2");
         temp.Write("dst", Key, external);
@@ -43,7 +43,7 @@ public sealed class GameConfigEditorTests
         const string original = "\uFEFFmouse_sensitivity \"1.5\"\nbind x \"test\"\n";
         temp.Write("dst", key, original);
         var path = temp.At("dst", key);
-        var editor = GameConfigEditor.Load(new Config("Apex Legends", key, "Mouse", path, 0));
+        var editor = ConfigEditorService.Default.Load(new Config("Apex Legends", key, "Mouse", path, 0));
         Assert.Single(editor.Settings).Value = "2,5";
         editor.Save(temp.Backups);
         Assert.Equal(original.Replace("1.5", "2.5"), System.Text.Encoding.UTF8.GetString(File.ReadAllBytes(path)));

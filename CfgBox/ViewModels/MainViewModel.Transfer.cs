@@ -37,7 +37,7 @@ public sealed partial class MainViewModel
             .ToDictionary(app => app, local.ActivityLabel));
         if (reset && zip == null)
         {
-            try { exportEditors = await Task.Run(() => GameConfigEditor.SupportedApps); }
+            try { exportEditors = await Task.Run(() => ConfigEditorService.Default.SupportedApps); }
             catch (Exception ex) when (ex is IOException or InvalidDataException or UnauthorizedAccessException)
             {
                 exportEditors = [];

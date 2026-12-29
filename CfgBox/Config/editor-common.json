@@ -1,0 +1,11 @@
+{
+  "sensitivity": {"Label":"Чувствительность мыши","Min":0.01,"Max":100},
+  "fps_max": {"Label":"Лимит FPS (0 — без ограничения)","Min":0,"Max":1000,"Integer":true},
+  "volume": {"Label":"Общая громкость","Min":0,"Max":1},
+  "setting.sound_volume": {"Label":"Общая громкость","Min":0,"Max":1},
+  "setting.defaultres": {"Label":"Ширина экрана","Min":640,"Max":16384,"Integer":true},
+  "setting.defaultresheight": {"Label":"Высота экрана","Min":480,"Max":16384,"Integer":true},
+  "setting.fullscreen": {"Label":"Полноэкранный режим","Min":0,"Max":1,"Integer":true},
+  "setting.nowindowborder": {"Label":"Без рамки","Min":0,"Max":1,"Integer":true},
+  "setting.mat_vsync": {"Label":"Вертикальная синхронизация","Min":0,"Max":1,"Integer":true}
+}

@@ -3,11 +3,12 @@ using System.IO;
 
 namespace CfgBox;
 
-public sealed class GameSetting
+internal sealed record FieldRule(string Label, decimal Min, decimal Max, bool Integer = false,
+    Dictionary<decimal, string>? Options = null, decimal? Recommended = null);
+
+internal sealed class ConfigField
 {
-    internal sealed record Rule(string Label, decimal Min, decimal Max, bool Integer = false,
-        Dictionary<decimal, string>? Options = null, decimal? Recommended = null);
-    readonly Rule rule;
+    readonly FieldRule rule;
     internal int Index { get; }
     internal string Original { get; }
     public string Key { get; }
@@ -25,7 +26,7 @@ public sealed class GameSetting
         decimal.TryParse(value.Trim().Replace(',', '.'), NumberStyles.AllowDecimalPoint | NumberStyles.AllowLeadingSign,
             CultureInfo.InvariantCulture, out var current) && current == rule.Recommended;
 
-    internal GameSetting(string key, string value, int index, Rule rule)
+    internal ConfigField(string key, string value, int index, FieldRule rule)
     {
         Key = key;
         Value = Original = value;

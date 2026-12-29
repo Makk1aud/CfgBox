@@ -101,7 +101,7 @@
         <StackPanel DockPanel.Dock="Top" Margin="22,20,22,12">
             <DockPanel>
                 <Button DockPanel.Dock="Right" Command="{Binding Optimize}" Content="Оптимизировать"
-                        ToolTip="Применить рекомендации для Apex без записи в файл" VerticalAlignment="Center">
+                        ToolTip="Применить рекомендации без записи в файл" VerticalAlignment="Center">
                     <Button.Style>
                         <Style TargetType="Button" BasedOn="{StaticResource OutlineButton}">
                             <Setter Property="Visibility" Value="Collapsed"/>

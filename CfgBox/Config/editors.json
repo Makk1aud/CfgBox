@@ -1,4 +1,21 @@
 {
-  "Apex Legends": ["settings.cfg", "videoconfig.txt"],
-  "Counter-Strike 2": ["cs2_user_convars_{number}_slot{number}.vcfg", "cs2_video.txt", "cs2_machine_convars.vcfg", "autoexec.cfg"]
+  "Apex Legends": [
+    {
+      "files": ["settings.cfg"],
+      "format": "numeric",
+      "rules": ["editor-common.json", "editor-apex.json"]
+    },
+    {
+      "files": ["videoconfig.txt"],
+      "format": "numeric",
+      "rules": ["editor-common.json", "editor-apex.json", "apex-video.json"]
+    }
+  ],
+  "Counter-Strike 2": [
+    {
+      "files": ["cs2_user_convars_{number}_slot{number}.vcfg", "cs2_video.txt", "cs2_machine_convars.vcfg", "autoexec.cfg"],
+      "format": "numeric",
+      "rules": ["editor-common.json", "editor-cs2.json"]
+    }
+  ]
 }

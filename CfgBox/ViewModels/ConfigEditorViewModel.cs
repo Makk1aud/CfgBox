@@ -7,7 +7,7 @@ internal sealed record SettingOption(string Value, string Label, bool Recommende
     public string Display => $"{Label}  ·  {Value}" + (Recommended ? "  ★" : "");
 }
 
-internal sealed class SettingRow(GameSetting setting, Action edited) : ObservableObject
+internal sealed class SettingRow(ConfigField setting, Action edited) : ObservableObject
 {
     readonly string original = setting.Value;
     public string Label => setting.Label;
@@ -32,7 +32,7 @@ internal sealed class SettingRow(GameSetting setting, Action edited) : Observabl
         ? $"Рекомендуется — {choice.Label}" : null;
     public bool HasOptions => Options.Length > 0;
 
-    static SettingOption[] BuildOptions(GameSetting field)
+    static SettingOption[] BuildOptions(ConfigField field)
     {
         if (field.Options == null) return [];
         var items = field.Options.OrderBy(pair => pair.Key)
@@ -107,7 +107,8 @@ internal sealed class ConfigEditorViewModel : ObservableObject
 {
     readonly Func<bool> discard;
     readonly Func<Config, string, bool> confirm;
-    GameConfigEditor? editor;
+    readonly ConfigEditorService service;
+    ConfigDocument? editor;
 
     public string App { get; }
     public Config[] Files { get; }
@@ -125,12 +126,13 @@ internal sealed class ConfigEditorViewModel : ObservableObject
     public ItemCommand<Config> SelectFile { get; }
 
     internal ConfigEditorViewModel(string app, List<Config> files,
-        Func<bool> discard, Func<Config, string, bool> confirm)
+        Func<bool> discard, Func<Config, string, bool> confirm, ConfigEditorService? service = null)
     {
         App = app;
         this.discard = discard;
+        this.service = service ?? ConfigEditorService.Default;
         this.confirm = confirm;
-        Files = files.Where(f => f.App == app && !f.IsCustom && GameConfigEditor.Supports(f)).ToArray();
+        Files = files.Where(f => f.App == app && this.service.Supports(f)).ToArray();
         Optimize = new(ApplyRecommendations, () => Ready && CanOptimize);
         Save = new(SaveAsync, () => Ready && Dirty);
         SelectFile = new(SelectAsync);
@@ -199,7 +201,7 @@ internal sealed class ConfigEditorViewModel : ObservableObject
         editor = null;
         Rows = [];
         Refresh();
-        editor = await Task.Run(() => GameConfigEditor.Load(file));
+        editor = await Task.Run(() => service.Load(file));
         Rows = editor.Settings.Select(setting => new SettingRow(setting, Edited)).ToArray();
         Message = Rows.Length == 0 ? "В файле нет поддерживаемых параметров." : "";
     }

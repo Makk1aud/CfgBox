@@ -8,8 +8,8 @@ public sealed class SettingRowTests
     [InlineData(1, "Рекомендуется — включено")]
     public void RecommendationDoesNotChangeWhenSwitchIsToggled(int target, string hint)
     {
-        var rule = new GameSetting.Rule("Тени", 0, 1, true, Recommended: target);
-        var row = new SettingRow(new GameSetting("shadow", "0", 0, rule), () => { });
+        var rule = new FieldRule("Тени", 0, 1, true, Recommended: target);
+        var row = new SettingRow(new ConfigField("shadow", "0", 0, rule), () => { });
         Assert.Equal(hint, row.Hint);
         row.Enabled = true;
         Assert.Equal(hint, row.Hint);
@@ -19,7 +19,7 @@ public sealed class SettingRowTests
     [Fact]
     public void SwitchChangesOnlyWhenToggledAndRestoresOriginal()
     {
-        var setting = Assert.Single(GameConfigText.Read("setting.fullscreen 1"));
+        var setting = new ConfigField("setting.fullscreen", "1", 0, new FieldRule("Fullscreen", 0, 1, true));
         int edits = 0;
         var row = new SettingRow(setting, () => edits++);
 
@@ -41,7 +41,7 @@ public sealed class SettingRowTests
     [Fact]
     public void DecimalValueIsNotASwitchAndCanBeRevertedBeforeSave()
     {
-        var setting = Assert.Single(GameConfigText.Read("sensitivity 1.5"));
+        var setting = new ConfigField("sensitivity", "1.5", 0, new FieldRule("Sensitivity", 0.01m, 100));
         var row = new SettingRow(setting, () => { });
         Assert.False(row.IsSwitch);
         row.Value = "2,5";
@@ -57,9 +57,9 @@ public sealed class SettingRowTests
     [InlineData("3.500", "Значение из файла")]
     public void ChoicesPreserveOriginalTextWhenReverted(string initial, string description)
     {
-        var rule = new GameSetting.Rule("Качество", 1, 2,
+        var rule = new FieldRule("Качество", 1, 2,
             Options: new() { [1] = "Высокое", [1.75m] = "Среднее", [2] = "Низкое" }, Recommended: 2);
-        var setting = new GameSetting("quality", initial, 0, rule);
+        var setting = new ConfigField("quality", initial, 0, rule);
         var row = new SettingRow(setting, () => { });
         var original = row.SelectedOption;
         Assert.NotNull(original);

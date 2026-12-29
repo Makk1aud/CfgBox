@@ -13,7 +13,7 @@ public sealed partial class MainViewModel
     {
         if (!IsExport || !HasEditor(app) || catalog is not { } local) return;
         var files = Files.Groups.FirstOrDefault(group => group.Name == app)?.Detected ?? [];
-        var editable = files.Where(GameConfigEditor.Supports).ToList();
+        var editable = files.Where(ConfigEditorService.Default.Supports).ToList();
         if (!ui.EditConfig(app, editable)) return;
         var selected = Files.SelectionKeys();
         await Present(local, await Task.Run(local.Scan), null, selected);
@@ -27,8 +27,8 @@ public sealed partial class MainViewModel
         var local = await Task.Run(createCatalog);
         var entries = await Task.Run(() =>
         {
-            var files = local.Scan().Where(f => !f.IsCustom && GameConfigEditor.Supports(f));
-            var rows = ApplicationDirectory.Editors(GameConfigEditor.SupportedApps, files);
+            var files = local.Scan().Where(f => !f.IsCustom && ConfigEditorService.Default.Supports(f));
+            var rows = ApplicationDirectory.Editors(ConfigEditorService.Default.SupportedApps, files);
             foreach (var row in rows) row.Activity = local.ActivityLabel(row.Name);
             return rows;
         });

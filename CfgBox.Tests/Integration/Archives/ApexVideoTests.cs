@@ -51,7 +51,7 @@ public sealed class ApexVideoTests
         using var temp = new TestFolder();
         temp.Write("dst", Key, Video);
         var catalog = temp.Pc("dst");
-        var editor = GameConfigEditor.Load(Assert.Single(catalog.Scan()));
+        var editor = ConfigEditorService.Default.Load(Assert.Single(catalog.Scan()));
         foreach (var setting in editor.Settings)
             new SettingRow(setting, () => { }).Optimize();
         var backup = editor.Save(temp.Backups);
@@ -69,7 +69,7 @@ public sealed class ApexVideoTests
     {
         using var temp = new TestFolder();
         temp.Write("dst", Key, Video);
-        var editor = GameConfigEditor.Load(Assert.Single(temp.Pc("dst").Scan()));
+        var editor = ConfigEditorService.Default.Load(Assert.Single(temp.Pc("dst").Scan()));
         editor.Settings.Single(f => f.Key == "setting.cl_particle_fallback_base").Value = "2";
         Assert.Throws<InvalidDataException>(() => editor.Save(temp.Backups));
         Assert.Equal(Video, temp.Read(Key));

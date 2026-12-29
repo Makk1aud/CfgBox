@@ -23,9 +23,9 @@ public sealed class ReadOnlyEditorTests : IDisposable
         temp.Dispose();
     }
 
-    GameConfigEditor Edited()
+    ConfigDocument Edited()
     {
-        var editor = GameConfigEditor.Load(file);
+        var editor = ConfigEditorService.Default.Load(file);
         Assert.Single(editor.Settings).Value = "1";
         return editor;
     }
