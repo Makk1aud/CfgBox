@@ -210,10 +210,17 @@ internal sealed class ConfigEditorViewModel : ObservableObject
         var document = editor;
         await RunAsync(async () =>
         {
-            var warning = await Task.Run(() => new Catalog().RunningWarning([document.File]));
+            var (readOnly, warning) = await Task.Run(() =>
+                (document.IsReadOnly, new Catalog().RunningWarning([document.File])));
+            if (readOnly)
+            {
+                const string request = "Файл доступен только для чтения. Разрешить CfgBox временно снять защиту? " +
+                    "После записи атрибут «Только чтение» будет восстановлен.";
+                warning = string.IsNullOrEmpty(warning) ? request : request + "\n\n" + warning;
+            }
             Message = "";
             if (warning.Length > 0 && !confirm(document.File, warning)) return;
-            await Task.Run(() => document.Save(SettingsLoader.BackupDirectory));
+            await Task.Run(() => document.Save(SettingsLoader.BackupDirectory, allowReadOnly: readOnly));
             Saved = true;
             Message = "Обновляем параметры…";
             await LoadAsync(document.File);

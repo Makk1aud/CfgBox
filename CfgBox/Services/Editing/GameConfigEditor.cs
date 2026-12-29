@@ -53,21 +53,25 @@ public sealed class GameConfigEditor
         return Utf8.GetString(data);
     }
 
-    public string Save(string backupDir)
+    internal bool IsReadOnly => new FileInfo(File.Path).IsReadOnly;
+
+    public string Save(string backupDir, bool allowReadOnly = false)
     {
         var edited = GameConfigText.Apply(text, Settings);
         if (edited == text) throw new InvalidOperationException("Нет изменений для сохранения.");
         if (Read(File.Path) != text) throw Changed();
 
+        if (IsReadOnly && !allowReadOnly) throw ApprovalRequired();
+
         var backup = ArchiveWriter.BackupPath(backupDir);
         var hashes = ArchiveWriter.Save(backup, [File], overwrite: false);
         if (hashes[File.Path] != Hash(Utf8.GetBytes(text))) throw Changed();
 
-        Replace(Utf8.GetBytes(edited), backup, hashes);
+        Replace(Utf8.GetBytes(edited), backup, hashes, allowReadOnly);
         return backup;
     }
 
-    void Replace(byte[] bytes, string backup, Dictionary<string, string> hashes)
+    void Replace(byte[] bytes, string backup, Dictionary<string, string> hashes, bool allowReadOnly)
     {
         List<FileTransaction.Change> changes = [];
         try
@@ -79,7 +83,7 @@ public sealed class GameConfigEditor
                 output.Write(bytes);
                 DiskArchiveFiles.Instance.FlushToDisk(output);
             }
-            FileTransaction.Apply(changes, hashes, backup);
+            ApplyChanges(changes, hashes, backup, allowReadOnly);
         }
         finally
         {
@@ -87,6 +91,33 @@ public sealed class GameConfigEditor
                 if (change.Staged != null) FileTransaction.DeleteTemporary(change.Staged);
         }
     }
+
+    void ApplyChanges(List<FileTransaction.Change> changes, Dictionary<string, string> hashes,
+        string backup, bool allowReadOnly)
+    {
+        if (!DiscoveryPaths.PlainPath(File.Path)) throw Changed();
+        if (!IsReadOnly)
+        {
+            FileTransaction.Apply(changes, hashes, backup);
+            return;
+        }
+
+        if (!allowReadOnly) throw ApprovalRequired();
+        new FileInfo(File.Path).IsReadOnly = false;
+        try
+        {
+            FileTransaction.Apply(changes, hashes, backup);
+        }
+        finally
+        {
+            // Replacement creates a new file at the same path.
+            if (!DiscoveryPaths.PlainPath(File.Path)) throw Changed();
+            new FileInfo(File.Path).IsReadOnly = true;
+        }
+    }
+
+    static UnauthorizedAccessException ApprovalRequired() =>
+        new("Файл доступен только для чтения. Нажмите «Сохранить» ещё раз и подтвердите изменение.");
 
     static string Hash(byte[] bytes) => Convert.ToHexString(SHA256.HashData(bytes));
     static IOException Changed() => new("Файл изменился после открытия. Откройте настройки заново.");
