@@ -68,6 +68,16 @@ internal sealed class SettingRow(GameSetting setting, Action edited) : Observabl
     }
 
     public bool Changed => original != Value;
+    public string OriginalDisplay
+    {
+        get
+        {
+            if (IsSwitch && SameNumber(original, "1")) return "Включено";
+            if (IsSwitch && SameNumber(original, "0")) return "Выключено";
+            var option = Options.FirstOrDefault(item => SameNumber(item.Value, original));
+            return option == null ? original : $"{option.Label} · {original}";
+        }
+    }
 
     public string Value
     {

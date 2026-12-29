@@ -32,6 +32,7 @@ public sealed class SettingRowTests
         Assert.True(row.Changed);
         Assert.Equal("0", setting.Value);
         Assert.Equal("Выключено", row.SwitchState);
+        Assert.Equal("Включено", row.OriginalDisplay);
         row.Enabled = true;
         Assert.False(row.Changed);
         Assert.Equal(2, edits);
@@ -46,6 +47,7 @@ public sealed class SettingRowTests
         row.Value = "2,5";
         Assert.True(row.Changed);
         Assert.Equal("2.5", setting.Validated());
+        Assert.Equal("1.5", row.OriginalDisplay);
         row.Value = "1.5";
         Assert.False(row.Changed);
     }
@@ -68,6 +70,7 @@ public sealed class SettingRowTests
         Assert.Equal("1.75", setting.Validated());
         Assert.Equal("2", Assert.Single(row.Options, o => o.Recommended).Value);
         Assert.True(row.Optimize());
+        Assert.Equal($"{description} · {initial}", row.OriginalDisplay);
         Assert.Equal("Низкое", row.SelectedOption?.Label);
         row.SelectedOption = original;
         Assert.Equal(initial, setting.Value);

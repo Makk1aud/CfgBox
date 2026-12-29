@@ -179,6 +179,9 @@
                                     <TextBlock x:Name="NameLabel" Text="{Binding Label}" TextWrapping="Wrap" FontWeight="SemiBold"/>
                                     <TextBlock Text="{Binding Key}" FontFamily="Consolas" FontSize="13" Margin="0,4,0,0"
                                                Foreground="{StaticResource Muted}" TextWrapping="Wrap"/>
+                                    <TextBlock x:Name="Previous" Visibility="Collapsed" TextWrapping="Wrap" FontSize="13"
+                                               Foreground="{StaticResource Ink}" Margin="0,4,0,0"
+                                               Text="{Binding OriginalDisplay, StringFormat='Было: {0}'}"/>
                                     <TextBlock x:Name="HintLabel" Text="{Binding Hint}" TextWrapping="Wrap" Margin="0,3,0,0" FontSize="12"
                                                Foreground="{StaticResource Muted}"/>
                                 </StackPanel>
@@ -198,6 +201,7 @@
                                 <Setter TargetName="Flag" Property="Visibility" Value="Visible"/>
                             </DataTrigger>
                             <DataTrigger Binding="{Binding Changed}" Value="True">
+                                <Setter TargetName="Previous" Property="Visibility" Value="Visible"/>
                                 <Setter TargetName="NameLabel" Property="Foreground" Value="{StaticResource PrimaryLight}"/>
                             </DataTrigger>
                             <Trigger SourceName="Input" Property="IsKeyboardFocusWithin" Value="True">
