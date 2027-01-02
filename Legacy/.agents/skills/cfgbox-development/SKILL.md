@@ -26,7 +26,7 @@ description: Use when implementing, reviewing, debugging or testing CfgBox, the 
 Проверяй изменения кода из корня репозитория на временных файлах. В CfgBox.Tests используй xUnit и Moq. Распределяй проверки по папкам Unit, Integration и Scenarios с соответствующим Trait("Category", ...). Для модульных проверок не создавай TestFolder.
 
 ```powershell
-dotnet build CfgBox.slnx -c Release -m:1
+dotnet build Legacy.slnx -c Release -m:1
 dotnet test CfgBox.Tests -c Release --no-build
 ```
 

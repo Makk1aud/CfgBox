@@ -1,4 +1,0 @@
-<Solution>
-  <Project Path="CfgBox/CfgBox.csproj" />
-  <Project Path="CfgBox.Tests/CfgBox.Tests.csproj" />
-</Solution>

@@ -1,0 +1,4 @@
+<Solution>
+  <Project Path="CfgBox/Legacy.csproj" />
+  <Project Path="CfgBox.Tests/Legacy.Tests.csproj" />
+</Solution>

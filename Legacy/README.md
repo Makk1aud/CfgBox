@@ -173,9 +173,9 @@ ImportService формирует одноразовый ImportPlan перед п
 На Windows с .NET SDK 10 или 11 и пакетами целевой платформы .NET 10 выполните
 
 ```powershell
-dotnet build CfgBox.slnx -c Release -m:1
+dotnet build Legacy.slnx -c Release -m:1
 dotnet test CfgBox.Tests -c Release --no-build
-dotnet publish CfgBox/CfgBox.csproj -c Release -o publish/CfgBox
+dotnet publish CfgBox/Legacy.csproj -c Release -o publish/CfgBox
 ```
 
 Тесты запускаются через xUnit. Для проверки взаимодействия с диалогами и процессами используется Moq. Интеграционные и сценарные проверки создают отдельные временные каталоги и не меняют пользовательские настройки.
