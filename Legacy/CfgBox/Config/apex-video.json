@@ -1,4 +1,5 @@
 {
+  "Name": "Ручная настройка",
   "setting.cl_gib_allow": {"Label":"Обломки при взрывах","Min":0,"Max":1,"Integer":true,"Recommended":0},
   "setting.cl_particle_fallback_base": {"Label":"Упрощение эффектов при нагрузке","Min":0,"Max":3,"Integer":true,"Recommended":3,"Options":{"0":"Без упрощения","3":"Упрощать эффекты"}},
   "setting.cl_particle_fallback_multiplier": {"Label":"Коэффициент упрощения частиц","Min":0,"Max":2,"Integer":false,"Recommended":2,"Options":{"0":"Нулевой множитель","1":"Высокое качество","2":"Низкое качество","1.75":"Среднее качество"}},

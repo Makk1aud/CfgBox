@@ -1,0 +1,54 @@
+{
+  "Id": "cs2",
+  "Name": "Counter-Strike 2",
+  "Description": "Настройки игры Counter-Strike 2",
+  "Category": "Game",
+  "Version": 1,
+  "Processes": [
+    "cs2"
+  ],
+  "Locations": [
+    {
+      "Root": "SteamLibrary",
+      "Directory": "steamapps/common/Counter-Strike Global Offensive/game/csgo/cfg",
+      "Files": [
+        {
+          "Id": "autoexec",
+          "Name": "Команды при запуске",
+          "Path": "autoexec.cfg",
+          "Format": "SourceCfg"
+        }
+      ]
+    },
+    {
+      "Root": "Steam",
+      "Directory": "userdata/{account}/730/local/cfg",
+      "Files": [
+        {
+          "Id": "video",
+          "Name": "Видео · Steam {account}",
+          "Path": "cs2_video.txt",
+          "Format": "KeyValues"
+        },
+        {
+          "Id": "machine",
+          "Name": "Настройки ПК · Steam {account}",
+          "Path": "cs2_machine_convars.vcfg",
+          "Format": "KeyValues"
+        },
+        {
+          "Id": "bindings",
+          "Name": "Бинды · Steam {account}",
+          "Path": "cs2_user_keys_{number}_slot{number}.vcfg",
+          "Format": "KeyValues"
+        },
+        {
+          "Id": "controls",
+          "Name": "Прицел и управление · Steam {account}",
+          "Path": "cs2_user_convars_{number}_slot{number}.vcfg",
+          "Format": "KeyValues"
+        }
+      ]
+    }
+  ]
+}

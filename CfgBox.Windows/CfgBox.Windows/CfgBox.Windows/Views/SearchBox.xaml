@@ -1,0 +1,56 @@
+<UserControl x:Class="CfgBox.Windows.Views.SearchBox"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" PreviewKeyDown="KeyPressed">
+    <UserControl.Resources>
+        <ResourceDictionary Source="/CfgBox.Windows;component/Styles/Theme.xaml"/>
+    </UserControl.Resources>
+        <Border Background="{StaticResource Panel}" Height="38"
+                CornerRadius="8" BorderThickness="1" Padding="12,0,4,0">
+            <Border.Style>
+                <Style TargetType="Border">
+                    <Setter Property="BorderBrush" Value="{StaticResource Hairline}"/>
+                    <Style.Triggers>
+                        <Trigger Property="IsKeyboardFocusWithin" Value="True">
+                            <Setter Property="BorderBrush" Value="{StaticResource Primary}"/>
+                        </Trigger>
+                    </Style.Triggers>
+                </Style>
+            </Border.Style>
+            <DockPanel>
+                <Path Data="M13 7 A6 6 0 1 1 1 7 A6 6 0 1 1 13 7 M11 11 L16 16" StrokeThickness="1.6"
+                      Stroke="{StaticResource Muted}" VerticalAlignment="Center" Margin="0,0,9,0"/>
+                <Button DockPanel.Dock="Right" Content="×" FontSize="19" Width="32" Height="32"
+                        ToolTip="Очистить поиск" Padding="0"
+                        AutomationProperties.Name="Очистить поиск" Click="Clear">
+                    <Button.Style>
+                        <Style TargetType="Button" BasedOn="{StaticResource LinkButton}">
+                            <Style.Triggers>
+                                <DataTrigger Binding="{Binding Text, ElementName=Input}" Value="">
+                                    <Setter Property="Visibility" Value="Collapsed"/>
+                                </DataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </Button.Style>
+                </Button>
+                <Grid>
+                    <TextBox x:Name="Input" FontSize="14" Padding="0" Text="{Binding Query, RelativeSource={RelativeSource AncestorType=UserControl}, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                             BorderThickness="0" Background="Transparent" Foreground="{StaticResource Ink}"
+                             AutomationProperties.Name="Поиск по названию приложения"
+                             CaretBrush="{StaticResource Primary}" VerticalContentAlignment="Center"/>
+                    <TextBlock Text="Поиск по названию приложения" Foreground="{StaticResource Muted}"
+                               Margin="2,0,0,0" VerticalAlignment="Center" FontSize="13" IsHitTestVisible="False">
+                        <TextBlock.Style>
+                            <Style TargetType="TextBlock">
+                                <Setter Property="Visibility" Value="Collapsed"/>
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding Text, ElementName=Input}" Value="">
+                                        <Setter Property="Visibility" Value="Visible"/>
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </TextBlock.Style>
+                    </TextBlock>
+                </Grid>
+            </DockPanel>
+        </Border>
+</UserControl>

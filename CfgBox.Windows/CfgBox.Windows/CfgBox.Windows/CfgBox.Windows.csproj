@@ -14,8 +14,9 @@
     </ItemGroup>
 
     <ItemGroup>
-        <Folder Include="Models/" />
-        <Folder Include="Services/" />
+        <Content Include="appsettings.json;Configs/*/generalInfo.json;Configs/*/SavedConfigs/manual.json"
+                 CopyToOutputDirectory="PreserveNewest"
+                 CopyToPublishDirectory="PreserveNewest" />
     </ItemGroup>
 
 </Project>

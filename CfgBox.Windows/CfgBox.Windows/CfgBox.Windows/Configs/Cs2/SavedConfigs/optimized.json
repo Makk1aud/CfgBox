@@ -1,0 +1,10 @@
+{
+  "Id": "optimized",
+  "Name": "Оптимизированные настройки",
+  "IsManual": false,
+  "ConfigFileId": "video",
+  "Values": {
+    "setting.cl_gib_allow": 1,
+    "setting.cl_particle_fallback_base": 2
+  }
+}

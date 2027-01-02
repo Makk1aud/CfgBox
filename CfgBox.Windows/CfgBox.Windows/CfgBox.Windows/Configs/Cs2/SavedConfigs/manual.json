@@ -1,0 +1,30 @@
+{
+  "Id": "manual",
+  "Name": "Ручная настройка",
+  "IsManual": true,
+  "ConfigFileId": "video",
+  "Fields": [
+    {
+      "Key": "setting.cl_gib_allow",
+      "Name": "Обломки при взрывах",
+      "Type": "Boolean"
+    },
+    {
+      "Key": "setting.cl_particle_fallback_base",
+      "Name": "Упрощение эффектов при нагрузке",
+      "Type": "Integer",
+      "Min": 0,
+      "Max": 3,
+      "Options": [
+        {
+          "Value": 0,
+          "Name": "Без упрощения"
+        },
+        {
+          "Value": 3,
+          "Name": "Упрощать эффекты"
+        }
+      ]
+    }
+  ]
+}
